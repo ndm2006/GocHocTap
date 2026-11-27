@@ -1,0 +1,183 @@
+package com.gochoctap.backend.controllers;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gochoctap.backend.BaseIntegrationTest;
+import com.gochoctap.backend.repositories.TestSessionRepository;
+import com.gochoctap.backend.repositories.UserRepository;
+import com.gochoctap.backend.services.UserPersistenceService;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.annotation.Transactional;
+
+@AutoConfigureMockMvc
+@TestPropertySource(properties = "app.teacher-emails=teacher@example.org, other@example.org")
+@Transactional
+class AccessRequestIntegrationTest extends BaseIntegrationTest {
+
+  @Autowired private MockMvc mvc;
+  @Autowired private EntityManager entityManager;
+  @Autowired private UserPersistenceService userPersistenceService;
+  @Autowired private UserRepository users;
+  @Autowired private TestSessionRepository sessions;
+  private final ObjectMapper mapper = new ObjectMapper();
+
+  @Test
+  void publishedCourseRequiresApprovalAndPersistsProgressAndOneGrade() throws Exception {
+    var teacher = signIn("teacher");
+    var other = signIn("other");
+    var student = signIn("student");
+    var studentId = users.findByEmail("student@example.org").orElseThrow().getId();
+    entityManager.flush();
+    entityManager.clear();
+    mvc.perform(get("/api/users/me").with(teacher))
+        .andExpect(jsonPath("$.roles[0]").value("teacher"));
+    mvc.perform(get("/api/users/me").with(other))
+        .andExpect(jsonPath("$.roles[0]").value("teacher"));
+    mvc.perform(get("/api/users/me").with(student))
+        .andExpect(jsonPath("$.roles[0]").value("student"));
+
+    String course =
+        create(
+            "/api/courses",
+            teacher,
+            """
+        {"title":"Thiết Kế API & Dữ Liệu Lớn"}
+        """);
+    String coursePath = "/api/courses/" + course;
+    mvc.perform(
+            patch(coursePath)
+                .with(teacher)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"isPublished\":true}"))
+        .andExpect(status().isOk());
+    String module = create(coursePath + "/modules", teacher, "{\"title\":\"Hợp đồng API\"}");
+    String lessons = "/api/modules/" + module + "/lessons";
+    String first = create(lessons, teacher, "{\"title\":\"Tài nguyên\",\"type\":\"blog\"}");
+    String second = create(lessons, teacher, "{\"title\":\"Mã trạng thái\",\"type\":\"blog\"}");
+    String quiz = create(lessons, teacher, "{\"title\":\"Quiz cuối khóa\",\"type\":\"test\"}");
+    String quizPath = "/api/tests/" + quiz;
+    String requestPath = coursePath + "/access-requests";
+    String decisionPath = requestPath + "/" + studentId;
+    mvc.perform(
+            post(lessons)
+                .with(teacher)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Quiz trùng\",\"type\":\"test\"}"))
+        .andExpect(status().isConflict());
+    mvc.perform(
+            patch("/api/lessons/" + second + "/order")
+                .with(teacher)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"direction\":\"up\"}"))
+        .andExpect(status().isNoContent());
+    mvc.perform(
+            put("/api/lessons/" + first + "/blog")
+                .with(teacher)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"content\":\"Ví dụ <tag> dạng văn bản\"}"))
+        .andExpect(status().isNoContent());
+
+    String question =
+        create(
+            quizPath + "/questions",
+            teacher,
+            "{\"statement\":\"Mã nào biểu thị đã tạo?\",\"choices\":[\"200\",\"201\"],\"correctChoice\":1}");
+    mvc.perform(get("/api/lessons/" + first).with(student)).andExpect(status().isForbidden());
+    mvc.perform(get(quizPath + "/questions").with(student)).andExpect(status().isForbidden());
+    mvc.perform(post(requestPath).with(student).with(csrf())).andExpect(status().isCreated());
+    mvc.perform(get(coursePath + "/access-status").with(student))
+        .andExpect(jsonPath("$.status").value("requested"));
+    mvc.perform(get(coursePath + "/modules").with(student)).andExpect(status().isForbidden());
+    mvc.perform(post(decisionPath + "/approve").with(other).with(csrf()))
+        .andExpect(status().isForbidden());
+    mvc.perform(delete(decisionPath).with(teacher).with(csrf())).andExpect(status().isNoContent());
+    mvc.perform(get(coursePath + "/access-status").with(student))
+        .andExpect(jsonPath("$.status").value("rejected"));
+    mvc.perform(get("/api/lessons/" + first).with(student)).andExpect(status().isForbidden());
+    mvc.perform(post(requestPath).with(student).with(csrf())).andExpect(status().isCreated());
+    mvc.perform(post(decisionPath + "/approve").with(teacher).with(csrf()))
+        .andExpect(status().isCreated());
+    mvc.perform(get(coursePath + "/access-status").with(student))
+        .andExpect(jsonPath("$.status").value("enrolled"));
+    entityManager.flush();
+    entityManager.clear();
+    mvc.perform(get(coursePath + "/modules").with(student))
+        .andExpect(jsonPath("$[0].lessons[0].id").value(second));
+    mvc.perform(get("/api/lessons/" + first).with(student))
+        .andExpect(jsonPath("$.blog.content").value("Ví dụ <tag> dạng văn bản"));
+    mvc.perform(post("/api/lessons/" + first + "/complete").with(student).with(csrf()))
+        .andExpect(status().isNoContent());
+    mvc.perform(get(coursePath + "/progress").with(student))
+        .andExpect(jsonPath("$.completedLessons").value(1))
+        .andExpect(jsonPath("$.totalLessons").value(2));
+
+    mvc.perform(get(quizPath + "/questions").with(student))
+        .andExpect(jsonPath("$[0].correctChoice").doesNotHaveJsonPath())
+        .andExpect(jsonPath("$[0].choices[1]").value("201"));
+    String session = create(quizPath + "/sessions", student, null);
+    String sessionPath = "/api/sessions/" + session;
+    mvc.perform(
+            post(sessionPath + "/submit")
+                .with(student)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"answers\":{\"" + question + "\":1}}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.score").value(100.0));
+    mvc.perform(
+            patch(quizPath + "/questions/" + question)
+                .with(teacher)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"statement\":\"Câu đã sửa\",\"choices\":[\"200\",\"201\"],\"correctChoice\":0}"))
+        .andExpect(status().isOk());
+    mvc.perform(
+            post(sessionPath + "/submit")
+                .with(student)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"answers\":{}}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.score").value(100.0));
+    mvc.perform(post(quizPath + "/sessions").with(student).with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(session));
+    assertThat(sessions.findByUserIdAndTestId(studentId, Long.valueOf(quiz))).isPresent();
+    mvc.perform(get(quizPath + "/sessions").with(other)).andExpect(status().isForbidden());
+    mvc.perform(get(quizPath + "/sessions").with(teacher))
+        .andExpect(jsonPath("$[0].score").value(100.0));
+    mvc.perform(get("/api/tests/sessions/my").with(student))
+        .andExpect(jsonPath("$.content[0].courseId").value(course))
+        .andExpect(jsonPath("$.content[0].score").value(100.0));
+  }
+
+  private RequestPostProcessor signIn(String username) {
+    String email = username + "@example.org";
+    userPersistenceService.syncUser(username + "-sub", email, username, null);
+    return oidcLogin().idToken(token -> token.claim("email", email));
+  }
+
+  private String create(String path, RequestPostProcessor user, String json) throws Exception {
+    var request = post(path).with(user).with(csrf());
+    if (json != null) request.contentType(MediaType.APPLICATION_JSON).content(json);
+    var response = mvc.perform(request).andExpect(status().isCreated()).andReturn().getResponse();
+    return mapper.readTree(response.getContentAsString()).get("id").asText();
+  }
+}

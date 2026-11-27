@@ -1,0 +1,144 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
+import { api } from '@/lib/api';
+import { ROUTES } from '@/lib/routes';
+import { useAuth } from '@/contexts/AuthContext';
+import { PageShell } from '@/components/PageShell';
+import { SectionHeader } from '@/components/SectionHeader';
+import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/ErrorState';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { CourseDto, LessonDetailDto, ModuleDto, MyTestSessionDto } from '@/types';
+import { BlogLessonViewer } from './_components/BlogLessonViewer';
+
+export function LessonPage() {
+  const { courseId, lessonId } = useParams<{ courseId: string; lessonId: string }>();
+  const auth = useAuth();
+  const [lesson, setLesson] = useState<LessonDetailDto>();
+  const [course, setCourse] = useState<CourseDto>();
+  const [lessons, setLessons] = useState<ModuleDto['lessons']>([]);
+  const [result, setResult] = useState<MyTestSessionDto>();
+  const [failed, setFailed] = useState(false);
+  const [completing, setCompleting] = useState(false);
+
+  const fetchLesson = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const [detail, currentCourse, modules] = await Promise.all([
+          api.get<LessonDetailDto>('/api/lessons/' + lessonId, { signal }),
+          api.get<CourseDto>('/api/courses/' + courseId, { signal }),
+          api.get<ModuleDto[]>('/api/courses/' + courseId + '/modules', { signal }),
+        ]);
+        const ordered = modules.data.flatMap((module) => module.lessons);
+        if (!ordered.some(({ id }) => id === lessonId))
+          throw new Error('Lesson does not belong to this course');
+        const submission =
+          detail.data.type === 'test'
+            ? await api.get<MyTestSessionDto[]>('/api/tests/' + lessonId + '/sessions/my', {
+                signal,
+              })
+            : null;
+        if (signal?.aborted) return;
+        setLessons([
+          ...ordered.filter(({ type }) => type === 'blog'),
+          ...ordered.filter(({ type }) => type === 'test'),
+        ]);
+        setLesson(detail.data);
+        setCourse(currentCourse.data);
+        setResult(submission?.data[0]);
+        setFailed(false);
+      } catch {
+        if (!signal?.aborted) setFailed(true);
+      }
+    },
+    [courseId, lessonId],
+  );
+
+  useEffect(() => {
+    const request = new AbortController();
+    const timer = setTimeout(() => void fetchLesson(request.signal), 0);
+    return () => {
+      clearTimeout(timer);
+      request.abort();
+    };
+  }, [fetchLesson]);
+
+  const markAsCompleted = async () => {
+    setCompleting(true);
+    try {
+      await api.post('/api/lessons/' + lessonId + '/complete');
+      await fetchLesson();
+    } catch {
+      toast.error('Không thể cập nhật tiến độ.');
+    } finally {
+      setCompleting(false);
+    }
+  };
+
+  if (failed)
+    return (
+      <PageShell>
+        <ErrorState message="Không thể mở bài học. Hãy kiểm tra trạng thái ghi danh." />
+      </PageShell>
+    );
+  if (lesson?.id !== lessonId || !lesson || !course || !courseId)
+    return (
+      <PageShell>
+        <Skeleton className="h-48 w-full" />
+      </PageShell>
+    );
+
+  const index = lessons.findIndex(({ id }) => id === lessonId);
+  const previous = lessons[index - 1];
+  const next = lessons[index + 1];
+  const isAuthor = auth?.isAuthenticated && auth.user.id === course.author.id;
+  return (
+    <PageShell>
+      <Link className="mb-4 inline-block text-sm underline" to={ROUTES.COURSE_DETAIL(courseId)}>
+        {course.title}
+      </Link>
+      <SectionHeader title={lesson.title} />
+      {lesson.type === 'blog' && (
+        <div className="space-y-6">
+          <BlogLessonViewer content={lesson.blog?.content ?? ''} />
+          {!isAuthor && (
+            <Button
+              variant={lesson.completed ? 'outline' : 'default'}
+              disabled={completing}
+              onClick={markAsCompleted}
+            >
+              {lesson.completed ? 'Bỏ đánh dấu đã học' : 'Đánh dấu đã học'}
+            </Button>
+          )}
+        </div>
+      )}
+      {lesson.type === 'test' && (
+        <div className="space-y-4">
+          <p className="whitespace-pre-wrap">{lesson.test?.statement}</p>
+          <Button asChild>
+            {isAuthor ? (
+              <Link to={ROUTES.INSTRUCTOR_TEST_BUILDER(lesson.id)}>Xem bảng điểm</Link>
+            ) : result ? (
+              <Link to={ROUTES.TEST_RESULT(result.sessionId)}>Xem điểm quiz</Link>
+            ) : (
+              <Link to={ROUTES.TEST_TAKE(lesson.id)}>Làm quiz</Link>
+            )}
+          </Button>
+        </div>
+      )}
+      <div className="mt-8 flex flex-wrap justify-between gap-4 border-t pt-4">
+        {previous && (
+          <Link className="underline" to={ROUTES.LESSON(courseId, previous.id)}>
+            Bài trước · {previous.title}
+          </Link>
+        )}
+        {next && (
+          <Link className="ml-auto underline" to={ROUTES.LESSON(courseId, next.id)}>
+            Bài tiếp theo · {next.title}
+          </Link>
+        )}
+      </div>
+    </PageShell>
+  );
+}

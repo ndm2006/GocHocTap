@@ -1,0 +1,51 @@
+name: gochoctap-prod
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: always # Automatically restarts if the server reboots
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: gochoctap
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d gochoctap"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gochoctap-network
+
+  app:
+    # Builds the locally packaged Spring Boot JAR
+    image: goc-hoc-tap:local
+    build:
+      context: ./backend
+    restart: always
+    ports:
+      - "${APP_PORT:-8080}:${APP_PORT:-8080}"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - APP_PORT=${APP_PORT:-8080}
+      - DB_HOST=db
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      - TEACHER_EMAILS=${TEACHER_EMAILS:-}
+      - FRONTEND_PORT=${FRONTEND_PORT:-5173}
+    networks:
+      - gochoctap-network
+
+volumes:
+  pgdata:
+
+networks:
+  gochoctap-network:
+    driver: bridge

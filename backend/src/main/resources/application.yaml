@@ -1,0 +1,41 @@
+server:
+  port: ${APP_PORT}
+
+spring:
+  config:
+    # Tell Spring to import your root .env file
+    import: optional:file:../.env[.properties]
+
+  application:
+    name: backend
+
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT}/gochoctap
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+
+  flyway:
+    enabled: true
+    schemas: public
+    placeholders:
+      teacherEmails: "${TEACHER_EMAILS:}"
+
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID} # Get this from Google Cloud Console
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            scope: openid, email, profile
+
+
+app:
+  teacher-emails: ${TEACHER_EMAILS:}
+  frontend:
+    oauth2-redirect-uri: http://localhost:${FRONTEND_PORT}/login

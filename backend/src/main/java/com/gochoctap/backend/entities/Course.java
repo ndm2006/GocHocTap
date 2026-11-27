@@ -1,0 +1,101 @@
+package com.gochoctap.backend.entities;
+
+import jakarta.persistence.*;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import org.hibernate.annotations.Generated;
+
+@Entity
+@Table(name = "courses")
+public class Course {
+
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
+
+  @Column(nullable = false)
+  private String title;
+
+  @Column private String description;
+
+  @Column(name = "is_published", nullable = false)
+  private boolean isPublished;
+
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "author_id", nullable = false)
+  private User author;
+
+  @Column(name = "created_at", nullable = false, updatable = false, insertable = false)
+  @Generated
+  private ZonedDateTime createdAt;
+
+  @Column(name = "updated_at", nullable = false, insertable = false)
+  @Generated
+  private ZonedDateTime updatedAt;
+
+  @OneToMany(mappedBy = "course", cascade = CascadeType.ALL, orphanRemoval = true)
+  @OrderBy("order ASC")
+  private List<ModuleEntity> modules = new ArrayList<>();
+
+  protected Course() {}
+
+  public Course(String title, String description, boolean isPublished, User author) {
+    this.title = title;
+    this.description = description;
+    this.isPublished = isPublished;
+    this.author = author;
+  }
+
+  public Long getId() {
+    return id;
+  }
+
+  public String getTitle() {
+    return title;
+  }
+
+  public void setTitle(String title) {
+    this.title = title;
+  }
+
+  public String getDescription() {
+    return description;
+  }
+
+  public void setDescription(String description) {
+    this.description = description;
+  }
+
+  public boolean isPublished() {
+    return isPublished;
+  }
+
+  public void setPublished(boolean published) {
+    isPublished = published;
+  }
+
+  public User getAuthor() {
+    return author;
+  }
+
+  public void setAuthor(User author) {
+    this.author = author;
+  }
+
+  public ZonedDateTime getCreatedAt() {
+    return createdAt;
+  }
+
+  public ZonedDateTime getUpdatedAt() {
+    return updatedAt;
+  }
+
+  public List<ModuleEntity> getModules() {
+    return modules;
+  }
+
+  public void setModules(List<ModuleEntity> modules) {
+    this.modules = modules;
+  }
+}

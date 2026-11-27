@@ -1,0 +1,61 @@
+package com.gochoctap.backend.services;
+
+import com.gochoctap.backend.entities.User;
+import com.gochoctap.backend.entities.UserRole;
+import com.gochoctap.backend.repositories.UserRepository;
+import java.util.Optional;
+import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class PermissionService {
+
+  private final UserRepository userRepository;
+
+  public PermissionService(UserRepository userRepository) {
+    this.userRepository = userRepository;
+  }
+
+  @Transactional(readOnly = true)
+  public boolean hasPermission(OAuth2User principal, long requiredBit) {
+    Optional<Long> permissionsOpt = resolvePermissions(principal);
+    if (permissionsOpt.isEmpty()) {
+      return false;
+    }
+    long permissions = permissionsOpt.get();
+
+    return (permissions & requiredBit) != 0;
+  }
+
+  private Optional<Long> resolvePermissions(OAuth2User principal) {
+    if (principal == null) {
+      return Optional.empty();
+    }
+
+    Object emailObj = principal.getAttribute("email");
+    if (emailObj == null) {
+      return Optional.empty();
+    }
+
+    String email = emailObj.toString().toLowerCase(java.util.Locale.ROOT);
+    Optional<User> userOpt = userRepository.findByEmailWithRoles(email);
+    if (userOpt.isEmpty()) {
+      return Optional.empty();
+    }
+
+    User user = userOpt.get();
+    long permissions = resolvePermissions(user);
+    return Optional.of(permissions);
+  }
+
+  public long resolvePermissions(User user) {
+    if (user.getUserRoles() == null) {
+      return 0L;
+    }
+    return user.getUserRoles().stream()
+        .map(UserRole::getRole)
+        .map(role -> role.getPermissions() == null ? 0L : role.getPermissions())
+        .reduce(0L, (current, rolePerm) -> current | rolePerm);
+  }
+}

@@ -1,0 +1,35 @@
+package com.gochoctap.backend.repositories;
+
+import com.gochoctap.backend.entities.Course;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
+import org.jspecify.annotations.NonNull;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface CourseRepository
+    extends JpaRepository<Course, Long>, JpaSpecificationExecutor<Course> {
+
+  @EntityGraph(attributePaths = {"author"})
+  Optional<Course> findWithAuthorById(Long id);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select c from Course c where c.id = :id")
+  Optional<Course> findForUpdate(Long id);
+
+  boolean existsByIdAndIsPublishedTrue(Long id);
+
+  boolean existsByIdAndAuthorId(Long id, Long authorId);
+
+  @Override
+  @EntityGraph(attributePaths = {"author"})
+  @NonNull Page<Course> findAll(@NonNull Specification<Course> spec, @NonNull Pageable pageable);
+}

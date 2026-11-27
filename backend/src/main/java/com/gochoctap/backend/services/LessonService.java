@@ -1,0 +1,270 @@
+package com.gochoctap.backend.services;
+
+import com.gochoctap.backend.dtos.*;
+import com.gochoctap.backend.entities.*;
+import com.gochoctap.backend.repositories.*;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class LessonService {
+
+  private final LessonRepository lessonRepo;
+  private final ModuleRepository moduleRepo;
+  private final CourseRepository courseRepo;
+  private final EnrollmentRepository enrollmentRepo;
+
+  // Subtype Repositories
+  private final LessonBlogRepository blogRepo;
+  private final LessonTestRepository testRepo;
+
+  private final LessonCompletionRepository completionRepo;
+
+  public LessonService(
+      LessonRepository lessonRepo,
+      ModuleRepository moduleRepo,
+      CourseRepository courseRepo,
+      EnrollmentRepository enrollmentRepo,
+      LessonBlogRepository blogRepo,
+      LessonTestRepository testRepo,
+      LessonCompletionRepository completionRepo) {
+    this.lessonRepo = lessonRepo;
+    this.moduleRepo = moduleRepo;
+    this.courseRepo = courseRepo;
+    this.enrollmentRepo = enrollmentRepo;
+    this.blogRepo = blogRepo;
+    this.testRepo = testRepo;
+    this.completionRepo = completionRepo;
+  }
+
+  @Transactional
+  public LessonSummaryResponse createLesson(Long moduleId, CreateLessonRequest req, Long userId) {
+    ModuleEntity module =
+        moduleRepo
+            .findById(moduleId)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Module not found"));
+
+    Course course = module.getCourse();
+    if (!course.getAuthor().getId().equals(userId)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+    }
+
+    if (req.type() == LessonType.TEST) {
+      courseRepo.findForUpdate(course.getId()).orElseThrow();
+      if (testRepo.existsByCourseId(course.getId())) {
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "Course already has a final quiz");
+      }
+    }
+    int nextOrder = lessonRepo.findNextOrderByModuleId(moduleId);
+    LessonEntity lesson = new LessonEntity(module, req.title(), req.type(), nextOrder);
+    LessonEntity saved = lessonRepo.save(lesson);
+
+    // Đồng bộ hóa việc tạo Subtype Row tương ứng theo Table-Per-Type (SRS F3.2)
+    switch (req.type()) {
+      case BLOG -> {
+        LessonBlogEntity blog = new LessonBlogEntity(saved, "");
+        blogRepo.save(blog);
+      }
+      case TEST -> {
+        LessonTestEntity test = new LessonTestEntity(saved, course, "");
+        testRepo.save(test);
+      }
+    }
+
+    return new LessonSummaryResponse(
+        saved.getId(), saved.getTitle(), saved.getType(), saved.getOrder());
+  }
+
+  @Transactional
+  public LessonSummaryResponse updateLesson(Long id, UpdateLessonRequest req, Long userId) {
+    LessonEntity lesson =
+        lessonRepo
+            .findById(id)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found"));
+
+    Course course = lesson.getModule().getCourse();
+    if (!course.getAuthor().getId().equals(userId)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+    }
+
+    lesson.setTitle(req.title());
+    LessonEntity saved = lessonRepo.save(lesson);
+    return new LessonSummaryResponse(
+        saved.getId(), saved.getTitle(), saved.getType(), saved.getOrder());
+  }
+
+  @Transactional
+  public void deleteLesson(Long id, Long userId) {
+    LessonEntity lesson =
+        lessonRepo
+            .findById(id)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found"));
+
+    Long moduleId = lesson.getModule().getId();
+    Course course = lesson.getModule().getCourse();
+    if (!course.getAuthor().getId().equals(userId)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+    }
+
+    lessonRepo.delete(lesson);
+
+    // Re-index remaining lessons sequence (giữ cho orders liên tục từ 0 -> N-1)
+    List<LessonEntity> remaining = lessonRepo.findByModuleIdOrderByOrderAsc(moduleId);
+    for (int i = 0; i < remaining.size(); i++) {
+      remaining.get(i).setOrder(i);
+      lessonRepo.save(remaining.get(i));
+    }
+  }
+
+  @Transactional(readOnly = true)
+  public LessonDetailResponse getLessonDetail(Long id, Long userId) {
+    LessonEntity lesson =
+        lessonRepo
+            .findById(id)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found"));
+
+    Long courseId = lesson.getModule().getCourse().getId();
+    boolean isEnrolled = enrollmentRepo.existsById(new EnrollmentId(userId, courseId));
+    boolean isAuthor = courseRepo.existsByIdAndAuthorId(courseId, userId);
+
+    if (!isAuthor && (!lesson.getModule().getCourse().isPublished() || !isEnrolled)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to lesson content");
+    }
+
+    LessonBlogResponse blogRes = null;
+    LessonTestResponse testRes = null;
+
+    switch (lesson.getType()) {
+      case BLOG -> {
+        LessonBlogEntity blog = blogRepo.findById(id).orElse(null);
+        if (blog != null) {
+          blogRes = new LessonBlogResponse(blog.getContent());
+        }
+      }
+      case TEST -> {
+        LessonTestEntity test = testRepo.findById(id).orElse(null);
+        if (test != null) {
+          testRes = new LessonTestResponse(test.getStatement());
+        }
+      }
+    }
+
+    boolean completed =
+        completionRepo.existsById(
+            new com.gochoctap.backend.entities.LessonCompletionId(userId, id));
+    return new LessonDetailResponse(
+        lesson.getId(),
+        lesson.getModule().getId(),
+        lesson.getTitle(),
+        lesson.getType(),
+        lesson.getOrder(),
+        blogRes,
+        testRes,
+        completed);
+  }
+
+  // --- CẬP NHẬT NỘI DUNG CHI TIẾT CHO SUBTYPE ---
+
+  @Transactional
+  public void updateLessonBlog(Long id, UpdateLessonBlogRequest req, Long userId) {
+    LessonEntity lesson =
+        lessonRepo
+            .findById(id)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found"));
+    Course course = lesson.getModule().getCourse();
+    if (!course.getAuthor().getId().equals(userId)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+    }
+
+    LessonBlogEntity blog =
+        blogRepo
+            .findById(id)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not a blog lesson"));
+
+    blog.setContent(req.content());
+    blogRepo.save(blog);
+  }
+
+  @Transactional
+  public void updateLessonTest(Long id, UpdateLessonTestRequest req, Long userId) {
+    LessonEntity lesson =
+        lessonRepo
+            .findById(id)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found"));
+    Course course = lesson.getModule().getCourse();
+    if (!course.getAuthor().getId().equals(userId)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+    }
+
+    LessonTestEntity test =
+        testRepo
+            .findById(id)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not a test lesson"));
+
+    test.setStatement(req.statement());
+    testRepo.save(test);
+  }
+
+  @Transactional
+  public void reorderLesson(Long id, String direction, Long userId) {
+    LessonEntity lesson =
+        lessonRepo
+            .findById(id)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found"));
+
+    ModuleEntity module = lesson.getModule();
+    Course course = module.getCourse();
+    if (!course.getAuthor().getId().equals(userId)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+    }
+
+    int currentOrder = lesson.getOrder();
+    List<LessonEntity> siblings = lessonRepo.findByModuleIdOrderByOrderAsc(module.getId());
+
+    int index = -1;
+    for (int i = 0; i < siblings.size(); i++) {
+      if (siblings.get(i).getId().equals(id)) {
+        index = i;
+        break;
+      }
+    }
+
+    if (index == -1) {
+      throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Sequence corruption");
+    }
+
+    if ("up".equalsIgnoreCase(direction)) {
+      if (index == 0) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot move first lesson up");
+      }
+      LessonEntity prev = siblings.get(index - 1);
+      lesson.setOrder(prev.getOrder());
+      prev.setOrder(currentOrder);
+      lessonRepo.save(lesson);
+      lessonRepo.save(prev);
+    } else if ("down".equalsIgnoreCase(direction)) {
+      if (index == siblings.size() - 1) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot move last lesson down");
+      }
+      LessonEntity next = siblings.get(index + 1);
+      lesson.setOrder(next.getOrder());
+      next.setOrder(currentOrder);
+      lessonRepo.save(lesson);
+      lessonRepo.save(next);
+    } else {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Direction must be 'up' or 'down'");
+    }
+  }
+}
