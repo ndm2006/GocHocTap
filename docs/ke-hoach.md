@@ -1,0 +1,39 @@
+# Kế hoạch và phạm vi Góc Học Tập
+
+Trường Điện - Điện tử, Đại học Bách khoa Hà Nội · Môn Kỹ thuật phần mềm ứng dụng · Mã lớp 173820.
+
+Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
+
+| Thành viên | MSSV | Phụ trách |
+| --- | --- | --- |
+| Nguyễn Đức Mười | 202414269 | Backend |
+| Nguyễn Đức Lương | 202414235 | Frontend |
+
+## Phạm vi hiện tại
+
+1. Đăng nhập và phân quyền
+2. Quản lý và xuất bản khóa học
+3. Ghi danh có duyệt
+4. Chương và bài học
+5. Quiz và lưu kết quả
+6. Tiến độ học
+
+## Kiểm tra nghiệm thu
+
+| Mục | Kiểm tra |
+| --- | --- |
+| 1 | Hai tài khoản Google nhận đúng vai trò. Giảng viên khác không sửa được khóa. |
+| 2 | Khóa nháp chỉ chủ sở hữu truy cập được. Sau khi xuất bản, khóa xuất hiện trong danh mục. |
+| 3 | API nội dung chặn học viên khi chưa ghi danh, đang chờ hoặc đã bị từ chối. Sau khi chủ khóa chấp nhận, học viên mở được nội dung. |
+| 4 | Các chương và bài hiển thị theo thứ tự giảng viên đặt. Ký tự trong nội dung hiển thị dưới dạng văn bản. |
+| 5 | Quiz cuối khóa cho một lượt nộp, mỗi câu cùng điểm. API đề học viên không gửi đáp án. Điểm không đổi khi nộp lại hoặc sửa câu hỏi sau đó. |
+| 6 | Tải lại **Khóa của tôi** hiển thị đúng số bài đã hoàn thành, tổng số bài và điểm quiz nếu đã nộp. |
+
+## Hướng phát triển
+
+7. Quản trị và hồ sơ nâng cao
+8. Soạn nội dung nâng cao
+9. Tải và quản lý tệp
+10. Thông báo khóa học
+11. Bình luận và thảo luận
+12. Ngân hàng câu hỏi và chế độ thi nâng cao
