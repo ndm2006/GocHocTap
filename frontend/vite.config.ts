@@ -28,7 +28,9 @@ export default defineConfig(async ({ command, mode }) => {
       },
     },
     server: {
-      port: port,
+      host: isDemo ? 'localhost' : undefined,
+      port: isDemo ? 5174 : port,
+      strictPort: true,
       proxy: isDemo
         ? undefined
         : {

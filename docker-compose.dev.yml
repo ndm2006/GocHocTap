@@ -5,13 +5,18 @@ services:
     # Always pin PostgreSQL 18 for local dev to match production
     image: postgres:18-alpine
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: gochoctap
     volumes:
       - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d gochoctap"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
     networks:
       - dev-network
 

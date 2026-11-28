@@ -22,30 +22,44 @@ Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 5. Quiz và lưu kết quả
 6. Tiến độ học
 
-## Xem thử giao diện
+## Chạy riêng frontend với dữ liệu mẫu
 
-Trong thư mục frontend, chạy **pnpm install --frozen-lockfile** rồi **pnpm dev:demo**. Mở [http://localhost:5173/courses](http://localhost:5173/courses) để xem 12 khóa đã xuất bản theo thứ tự chương.
+Cần Node.js 24, pnpm 10 và bản checkout của dự án. Từ thư mục gốc, chạy:
 
-Chọn **Bắt đầu ngay** để vào vai học viên hoặc giảng viên mẫu. Học viên đã ghi danh một khóa và có một yêu cầu đang chờ duyệt. Hãy đăng xuất để đổi vai trò. Mọi thao tác demo được lưu trong bộ nhớ đến khi khởi động lại Vite.
+```sh
+cd frontend
+pnpm install --frozen-lockfile
+pnpm dev
+```
 
-Chế độ này dùng API mô phỏng và dữ liệu từ seed Flyway. Dùng **pnpm dev** cùng backend để kiểm thử Google, PostgreSQL và phân quyền thực tế.
+Mở [danh mục mẫu](http://localhost:5174/courses) để xem 12 khóa và ảnh bìa. Chọn **Bắt đầu ngay** để vào vai học viên hoặc giảng viên. Học viên mẫu đã có một khóa được duyệt và một yêu cầu chờ duyệt. Đăng xuất để đổi vai trò.
 
-## Chạy trên máy
+Vite đọc dữ liệu mẫu Flyway từ mã nguồn và phục vụ API mô phỏng trong bộ nhớ. Chế độ này chạy được khi cả Spring Boot và PostgreSQL đều tắt. Khởi động lại Vite sẽ đặt lại dữ liệu mẫu. Có thể dùng `pnpm dev:demo` tương đương `pnpm dev`.
 
-Cần Java 21, Node.js 24, pnpm 10, Docker Compose và Google OAuth client loại **Web application**.
+## Chạy backend, DB và frontend thật
 
-1. Sao chép `.env.example` thành `.env` ở thư mục gốc. Điền thông tin PostgreSQL, Google OAuth và `TEACHER_EMAILS`, danh sách email Google của giảng viên phân cách bằng dấu phẩy. Các tài khoản khác có vai trò học viên.
-2. Đăng ký URL chuyển hướng `http://localhost:5173/login/oauth2/code/google` trong Google Cloud Console.
-3. Chạy PostgreSQL từ thư mục gốc.
+Cần thêm Java 21, PostgreSQL 18 và Google OAuth client loại **Web application**. Cài Docker Compose nếu muốn dùng Compose để chạy riêng DB.
+
+1. Sao chép `.env.example` thành `.env` ở thư mục gốc. Điền biến PostgreSQL, Google OAuth và `TEACHER_EMAILS` (danh sách email Google phân cách bằng dấu phẩy). Các tài khoản Google còn lại đăng nhập với vai trò học viên.
+2. Đăng ký callback `http://localhost:5173/login/oauth2/code/google` trong Google Cloud Console. Nếu đổi `FRONTEND_PORT`, dùng cổng tương ứng trong callback.
+3. Chạy riêng PostgreSQL từ thư mục gốc. Có thể dùng PostgreSQL cài sẵn với database `gochoctap` và thông tin kết nối tương ứng trong `.env`.
 
    ```sh
-   docker compose -f docker-compose.dev.yml up -d
+   docker compose -f docker-compose.dev.yml up -d --wait db
    ```
 
-4. Trong `backend`, chạy `./mvnw spring-boot:run` hoặc `.\mvnw.cmd spring-boot:run` trên Windows. Flyway tự khởi tạo schema.
-5. Trong `frontend`, chạy `pnpm install --frozen-lockfile` và `pnpm dev`. Mở [http://localhost:5173](http://localhost:5173).
+4. Trong terminal khác, vào `backend` và chạy `./mvnw spring-boot:run` hoặc `.\mvnw.cmd spring-boot:run` trên Windows. Backend mặc định ở cổng 8080 và Flyway tự áp dụng migration. Có thể kiểm tra trực tiếp ở [API khóa học](http://localhost:8080/api/courses).
+5. Trong terminal thứ ba, vào `frontend`, chạy `pnpm install --frozen-lockfile` và `pnpm dev:live`. Mở [frontend kết nối backend](http://localhost:5173). Hai chế độ frontend có thể mở song song với cổng mặc định.
 
-Compose dùng tên dự án riêng `gochoctap-dev` và `gochoctap-prod` với volume PostgreSQL riêng cho từng môi trường. Hãy dùng cơ sở dữ liệu mới cho bộ migration này.
+Compose dùng volume riêng cho `gochoctap-dev` và `gochoctap-prod`. Dùng database `gochoctap` cho bộ migration của dự án này.
+
+| Thao tác | Frontend mẫu (5174) | Cả hệ thống (5173) |
+| --- | --- | --- |
+| Xem danh mục, ảnh bìa và bài học | Xem dữ liệu mẫu | Đọc dữ liệu hiện có trong PostgreSQL |
+| Đăng nhập | Chọn vai trò mẫu | Đăng nhập Google, phân vai qua `TEACHER_EMAILS` |
+| Tạo và xuất bản khóa, yêu cầu và duyệt ghi danh | Thử thao tác với các tài khoản mẫu | Backend kiểm tra vai trò, quyền sở hữu và lưu trạng thái cho từng tài khoản |
+| Đánh dấu đã học, nộp quiz và xem bảng điểm | Thử với dữ liệu trong bộ nhớ | Backend chấm và lưu vào PostgreSQL, dữ liệu còn sau khi khởi động lại ứng dụng |
+| Kiểm tra API và Flyway | Dùng API mô phỏng | Kiểm tra API Spring Boot, migration và ràng buộc PostgreSQL |
 
 ### Dữ liệu mẫu
 

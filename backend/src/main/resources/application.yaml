@@ -1,16 +1,18 @@
 server:
-  port: ${APP_PORT}
+  port: ${APP_PORT:8080}
 
 spring:
   config:
-    # Tell Spring to import your root .env file
-    import: optional:file:../.env[.properties]
+    # Support launching from the repository root or the backend directory.
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:./.env[.properties]
 
   application:
     name: backend
 
   datasource:
-    url: jdbc:postgresql://localhost:${POSTGRES_PORT}/gochoctap
+    url: jdbc:postgresql://${DB_HOST:localhost}:${POSTGRES_PORT:5432}/gochoctap
     username: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
 
@@ -38,4 +40,4 @@ spring:
 app:
   teacher-emails: ${TEACHER_EMAILS:}
   frontend:
-    oauth2-redirect-uri: http://localhost:${FRONTEND_PORT}/login
+    oauth2-redirect-uri: http://localhost:${FRONTEND_PORT:5173}/login
