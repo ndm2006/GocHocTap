@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { ArrowLeft, ArrowRight, ChevronRight } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ROUTES } from '@/lib/routes';
 import { useAuth } from '@/contexts/AuthContext';
@@ -95,9 +96,27 @@ export function LessonPage() {
   const isAuthor = auth?.isAuthenticated && auth.user.id === course.author.id;
   return (
     <PageShell>
-      <Link className="mb-4 inline-block text-sm underline" to={ROUTES.COURSE_DETAIL(courseId)}>
-        {course.title}
-      </Link>
+      {/* Breadcrumb inspired by Lucian UX/UI Prompt #103. */}
+      <nav aria-label="Đường dẫn bài học" className="mb-4 text-sm">
+        <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+          <li className="min-w-0">
+            <Link
+              className="inline-block break-words rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              to={ROUTES.COURSE_DETAIL(courseId)}
+            >
+              {course.shortTitle || course.title}
+            </Link>
+          </li>
+          <li className="inline-flex items-center gap-2" aria-current="page">
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
+            <span className="font-medium text-foreground">
+              {lesson.type === 'test'
+                ? 'Quiz cuối khóa'
+                : `Bài ${index + 1}/${lessons.filter(({ type }) => type === 'blog').length}`}
+            </span>
+          </li>
+        </ol>
+      </nav>
       <SectionHeader title={lesson.title} />
       {lesson.type === 'blog' && (
         <div className="space-y-6">
@@ -130,18 +149,40 @@ export function LessonPage() {
           </Button>
         </div>
       )}
-      <div className="mt-8 flex flex-wrap justify-between gap-4 border-t pt-4">
-        {previous && (
-          <Link className="underline" to={ROUTES.LESSON(courseId, previous.id)}>
-            Bài trước · {previous.title}
-          </Link>
-        )}
-        {next && (
-          <Link className="ml-auto underline" to={ROUTES.LESSON(courseId, next.id)}>
-            Bài tiếp theo · {next.title}
-          </Link>
-        )}
-      </div>
+      {(previous || next) && (
+        <nav aria-label="Chuyển bài" className="mt-8 grid gap-3 border-t pt-4 sm:grid-cols-2">
+          {previous && (
+            <Button
+              asChild
+              variant="outline"
+              className="h-auto min-h-12 min-w-0 justify-start gap-3 px-3 py-2 text-left whitespace-normal"
+            >
+              <Link to={ROUTES.LESSON(courseId, previous.id)}>
+                <ArrowLeft aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block text-xs text-muted-foreground">Bài trước</span>
+                  <span className="block break-words">{previous.title}</span>
+                </span>
+              </Link>
+            </Button>
+          )}
+          {next && (
+            <Button
+              asChild
+              variant="outline"
+              className="h-auto min-h-12 min-w-0 justify-between gap-3 px-3 py-2 text-left whitespace-normal sm:col-start-2"
+            >
+              <Link to={ROUTES.LESSON(courseId, next.id)}>
+                <span className="min-w-0">
+                  <span className="block text-xs text-muted-foreground">Bài tiếp theo</span>
+                  <span className="block break-words">{next.title}</span>
+                </span>
+                <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
+          )}
+        </nav>
+      )}
     </PageShell>
   );
 }
