@@ -5,6 +5,7 @@ import { ROUTES } from '@/lib/routes';
 import { api } from '@/lib/api';
 import type { PageResponse, CourseDto, CourseProgressDto, MyTestSessionDto } from '@/types';
 import { PageShell } from '@/components/PageShell';
+import { CourseCover } from '@/components/CourseCover';
 import { SectionHeader } from '@/components/SectionHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
@@ -150,11 +151,7 @@ export const Dashboard = () => {
               key={course.id}
               className="flex flex-col h-full overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-1"
             >
-              <div className="aspect-video overflow-hidden bg-muted relative">
-                <div className="flex h-full items-center justify-center">
-                  <BookOpen size={32} className="text-muted-foreground" />
-                </div>
-              </div>
+              <CourseCover chapterNumber={course.chapterNumber} shortTitle={course.shortTitle} />
               <CardContent className="p-5 flex-1 flex flex-col">
                 <h3 className="font-semibold text-lg line-clamp-2 mb-2 flex-1 text-foreground">
                   {course.title}

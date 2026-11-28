@@ -1,0 +1,625 @@
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Plugin } from 'vite';
+import type { AccessStatus, CourseDto, LessonDetailDto, ModuleDto } from './src/types/course';
+import type { TestQuestionDto } from './src/types/question';
+import type { UserDto } from './src/types/user';
+import type { PageResponse } from './src/types/api';
+
+interface SeedCourse {
+  title: string;
+  description: string;
+  modules: { title: string; lessons: { title: string; content: string }[] }[];
+  questions: Pick<TestQuestionDto, 'statement' | 'choices' | 'correctChoice'>[];
+}
+
+interface CurriculumCourse extends Omit<SeedCourse, 'questions'> {
+  chapterNumber: number;
+  shortTitle: string;
+  sourceUrl: string;
+  objectives: string[];
+  previousTitle: string;
+}
+
+interface DemoModule extends Omit<ModuleDto, 'lessons'> {
+  lessons: LessonDetailDto[];
+}
+
+interface QuizResult {
+  score: number;
+  correctCount: number;
+  totalQuestions: number;
+  submittedAt: string;
+}
+
+const teacher: UserDto = { id: 'demo-teacher', displayName: 'Giảng viên mẫu', avatarUrl: null };
+const student: UserDto = { id: 'demo-student', displayName: 'Học viên mẫu', avatarUrl: null };
+const stamp = () => {
+  const now = new Date().toISOString();
+  return { createdAt: now, updatedAt: now };
+};
+
+class DemoError extends Error {
+  status: number;
+
+  constructor(status: number) {
+    super('Yêu cầu demo không hợp lệ.');
+    this.status = status;
+  }
+}
+
+function check(condition: unknown, status: number): asserts condition {
+  if (!condition) throw new DemoError(status);
+}
+
+async function readBody<T>(request: IncomingMessage): Promise<T> {
+  let body = '';
+  for await (const chunk of request) {
+    body += chunk;
+    check(body.length <= 256_000, 413);
+  }
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    throw new DemoError(400);
+  }
+}
+
+function page<T>(items: T[], params: URLSearchParams): PageResponse<T> {
+  const number = Math.max(0, Math.trunc(Number(params.get('page'))) || 0);
+  const size = Math.max(1, Math.min(100, Math.trunc(Number(params.get('size'))) || 20));
+  const content = items.slice(number * size, (number + 1) * size);
+  const totalPages = Math.ceil(items.length / size);
+  return {
+    content,
+    number,
+    size,
+    totalPages,
+    totalElements: items.length,
+    first: number === 0,
+    last: number + 1 >= totalPages,
+    empty: !content.length,
+  };
+}
+
+function move<T extends { id: string; order: number }>(items: T[], id: string, direction: string) {
+  check(direction === 'up' || direction === 'down', 400);
+  const index = items.findIndex((item) => item.id === id);
+  const target = index + (direction === 'up' ? -1 : 1);
+  if (!items[target]) return;
+  [items[index], items[target]] = [items[target], items[index]];
+  items.forEach((item, order) => (item.order = order));
+}
+
+export function demoApi(): Plugin {
+  const migration = readFileSync(
+    new URL(
+      '../backend/src/main/resources/db/migration/V202606090900_1__seed_software_engineering_courses.sql',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  const catalog = migration.split('$catalog$')[1];
+  if (!catalog) throw new Error('Không tìm thấy dữ liệu mẫu Flyway.');
+  const seed: SeedCourse[] = JSON.parse(catalog);
+  const curriculumSql = readFileSync(
+    new URL(
+      '../backend/src/main/resources/db/migration/V202611280900_1__expand_applied_software_engineering_curriculum.sql',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  const curriculum: CurriculumCourse[] = JSON.parse(curriculumSql.split('$curriculum$')[1]);
+  const courses: CourseDto[] = [];
+  const modules: DemoModule[] = [];
+  const questions = new Map<string, TestQuestionDto[]>();
+  const enrollment = new Map<string, AccessStatus>([
+    ['demo-course-1', 'enrolled'],
+    ['demo-course-2', 'requested'],
+  ]);
+  const completed = new Set<string>(['demo-course-1-chapter-1-lesson-1']);
+  const sessions = new Map<string, { startedAt: string; result?: QuizResult }>();
+
+  curriculum.forEach((item, index) => {
+    const previous = seed.find(({ title }) => title === item.previousTitle);
+    if (!previous) throw new Error('Không tìm thấy quiz của chương ' + item.chapterNumber);
+    const courseModules = [...item.modules, ...previous.modules];
+    const courseId = 'demo-course-' + (index + 1);
+    courses.push({
+      id: courseId,
+      title: item.title,
+      description: item.description,
+      isPublished: true,
+      chapterNumber: item.chapterNumber,
+      shortTitle: item.shortTitle,
+      sourceUrl: item.sourceUrl,
+      learningObjectives: item.objectives.join('\n'),
+      author: teacher,
+      ...stamp(),
+    });
+    courseModules.forEach((chapter, order) => {
+      const moduleId = courseId + '-chapter-' + (order + 1);
+      const lessons: LessonDetailDto[] = chapter.lessons.map(({ title, content }, order) => ({
+        id: moduleId + '-lesson-' + (order + 1),
+        title,
+        type: 'blog',
+        order,
+        moduleId,
+        blog: { content },
+        ...stamp(),
+      }));
+      if (order === courseModules.length - 1) {
+        const id = courseId + '-quiz';
+        lessons.push({
+          id,
+          title: 'Quiz cuối khóa',
+          type: 'test',
+          order: lessons.length,
+          moduleId,
+          test: { statement: 'Chọn một đáp án đúng cho mỗi câu hỏi.' },
+          ...stamp(),
+        });
+        questions.set(
+          id,
+          previous.questions.map((question, order) => ({
+            ...question,
+            id: id + '-question-' + (order + 1),
+            order,
+          })),
+        );
+      }
+      modules.push({ id: moduleId, courseId, title: chapter.title, order, lessons, ...stamp() });
+    });
+  });
+
+  const getCourse = (id: string) => {
+    const course = courses.find((item) => item.id === id);
+    check(course, 404);
+    return course;
+  };
+
+  const getModule = (id: string) => {
+    const module = modules.find((item) => item.id === id);
+    check(module, 404);
+    return module;
+  };
+
+  const getLesson = (id: string) => {
+    for (const module of modules) {
+      const lesson = module.lessons.find((item) => item.id === id);
+      if (lesson) return { lesson, module };
+    }
+    throw new DemoError(404);
+  };
+
+  const getMyResults = () =>
+    [...sessions]
+      .flatMap(([testId, session]) => {
+        if (!session.result || !questions.has(testId)) return [];
+        const { lesson, module } = getLesson(testId);
+        return [
+          {
+            ...session.result,
+            sessionId: testId,
+            testId,
+            testTitle: lesson.title,
+            courseTitle: getCourse(module.courseId).title,
+            courseId: module.courseId,
+          },
+        ];
+      })
+      .reverse();
+
+  async function handle(request: IncomingMessage, response: ServerResponse, url: URL) {
+    const [, , resource, id, action, key, operation] = url.pathname.split('/');
+    const method = request.method;
+    const role = request.headers.cookie?.match(
+      /(?:^|;\s*)gochoctap_demo=(student|teacher)(?:;|$)/,
+    )?.[1];
+    const user = role === 'teacher' ? teacher : role === 'student' ? student : undefined;
+    const isTeacher = role === 'teacher';
+    const reply = (data: unknown, status = 200) => {
+      response.writeHead(status, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      response.end(JSON.stringify(data));
+    };
+    const requireUser = () => check(user, 401);
+    const requireTeacher = () => {
+      requireUser();
+      check(isTeacher, 403);
+    };
+    const requireStudent = () => {
+      requireUser();
+      check(!isTeacher, 403);
+    };
+    const requireCourseAccess = (course: CourseDto) => {
+      requireUser();
+      check(isTeacher || (course.isPublished && enrollment.get(course.id) === 'enrolled'), 403);
+    };
+
+    if (resource === 'demo-login' && method === 'POST') {
+      check(id === 'student' || id === 'teacher', 400);
+      response.writeHead(303, {
+        Location: id === 'teacher' ? '/instructor' : '/dashboard',
+        'Set-Cookie': 'gochoctap_demo=' + id + '; Path=/; HttpOnly; SameSite=Lax',
+      });
+      response.end();
+      return;
+    }
+    if (resource === 'users' && id === 'me' && method === 'GET') {
+      return reply(
+        user
+          ? { ...user, authenticated: true, roles: [role], permissions: isTeacher ? '18' : '36' }
+          : { authenticated: false },
+      );
+    }
+    if (resource === 'logout' && method === 'POST') {
+      response.setHeader(
+        'Set-Cookie',
+        'gochoctap_demo=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax',
+      );
+      return reply(null);
+    }
+
+    if (resource === 'courses') {
+      if (!id && method === 'GET') {
+        const own = url.searchParams.get('own') === 'true';
+        const enrolled = url.searchParams.get('enrolled') === 'true';
+        if (own) requireTeacher();
+        if (enrolled) requireStudent();
+        const search = url.searchParams.get('search')?.trim().toLocaleLowerCase('vi') || '';
+        return reply(
+          page(
+            courses.filter(
+              (course) =>
+                (own || course.isPublished) &&
+                (!enrolled || enrollment.get(course.id) === 'enrolled') &&
+                (course.title + ' ' + course.description).toLocaleLowerCase('vi').includes(search),
+            ),
+            url.searchParams,
+          ),
+        );
+      }
+      if (!id && method === 'POST') {
+        requireTeacher();
+        const { title, description = '' } =
+          await readBody<Pick<CourseDto, 'title' | 'description'>>(request);
+        const course = {
+          id: randomUUID(),
+          title,
+          description,
+          author: teacher,
+          isPublished: false,
+          ...stamp(),
+        };
+        courses.unshift(course);
+        return reply(course, 201);
+      }
+      const course = getCourse(id);
+      const chapters = modules.filter((module) => module.courseId === id);
+      if (!action && method === 'GET') {
+        check(course.isPublished || isTeacher, 404);
+        return reply(course);
+      }
+      if (!action && method === 'PATCH') {
+        requireTeacher();
+        const { title, description, isPublished } = await readBody<Partial<CourseDto>>(request);
+        course.title = title ?? course.title;
+        course.description = description ?? course.description;
+        course.isPublished = isPublished ?? course.isPublished;
+        course.updatedAt = new Date().toISOString();
+        return reply(course);
+      }
+      if (action === 'access-status' && method === 'GET') {
+        requireStudent();
+        return reply({ status: enrollment.get(id) ?? 'none' });
+      }
+      if (action === 'access-requests') {
+        if (method === 'GET' && !key) {
+          requireTeacher();
+          return reply(
+            enrollment.get(id) === 'requested'
+              ? [
+                  {
+                    userId: student.id,
+                    userDisplayName: student.displayName,
+                    courseId: id,
+                    requestedAt: course.createdAt,
+                  },
+                ]
+              : [],
+          );
+        }
+        if (method === 'POST' && !key) {
+          requireStudent();
+          check(course.isPublished, 404);
+          check(enrollment.get(id) !== 'enrolled', 409);
+          enrollment.set(id, 'requested');
+          return reply(null, 201);
+        }
+        if (
+          key === student.id &&
+          (method === 'DELETE' || (method === 'POST' && operation === 'approve'))
+        ) {
+          requireTeacher();
+          check(enrollment.get(id) === 'requested', 404);
+          enrollment.set(id, method === 'DELETE' ? 'rejected' : 'enrolled');
+          return reply(null);
+        }
+      }
+      if (action === 'modules' && method === 'GET') {
+        requireCourseAccess(course);
+        return reply(
+          chapters
+            .sort((a, b) => a.order - b.order)
+            .map((chapter) => ({
+              ...chapter,
+              lessons: chapter.lessons.map(
+                ({ id, title, type, order, moduleId, createdAt, updatedAt }) => ({
+                  id,
+                  title,
+                  type,
+                  order,
+                  moduleId,
+                  createdAt,
+                  updatedAt,
+                  completed: !isTeacher && completed.has(id),
+                }),
+              ),
+            })),
+        );
+      }
+      if (action === 'modules' && method === 'POST') {
+        requireTeacher();
+        const { title } = await readBody<{ title: string }>(request);
+        const module = {
+          id: randomUUID(),
+          courseId: id,
+          title,
+          order: chapters.length,
+          lessons: [],
+          ...stamp(),
+        };
+        modules.push(module);
+        return reply(module, 201);
+      }
+      if (action === 'progress' && method === 'GET') {
+        requireStudent();
+        requireCourseAccess(course);
+        const lessons = chapters
+          .flatMap((chapter) => chapter.lessons)
+          .filter(({ type }) => type === 'blog');
+        const totalLessons = lessons.length;
+        const completedLessons = lessons.filter((lesson) => completed.has(lesson.id)).length;
+        return reply({
+          totalLessons,
+          completedLessons,
+          percent: totalLessons ? Math.floor((completedLessons * 100) / totalLessons) : 0,
+        });
+      }
+    }
+
+    if (resource === 'modules') {
+      requireTeacher();
+      const module = getModule(id);
+      if (!action && method === 'PUT') {
+        const { title } = await readBody<{ title: string }>(request);
+        module.title = title;
+        return reply(module);
+      }
+      if (!action && method === 'DELETE') {
+        module.lessons.forEach((lesson) => questions.delete(lesson.id));
+        modules.splice(modules.indexOf(module), 1);
+        modules
+          .filter((item) => item.courseId === module.courseId && item.order > module.order)
+          .forEach((item) => item.order--);
+        return reply(null);
+      }
+      if (action === 'order' && method === 'PATCH') {
+        const { direction } = await readBody<{ direction: string }>(request);
+        const chapters = modules
+          .filter((item) => item.courseId === module.courseId)
+          .sort((a, b) => a.order - b.order);
+        move(chapters, id, direction);
+        return reply(null);
+      }
+      if (action === 'lessons' && method === 'POST') {
+        const { title, type } = await readBody<Pick<LessonDetailDto, 'title' | 'type'>>(request);
+        check(type === 'blog' || type === 'test', 400);
+        if (type === 'test') {
+          check(
+            !modules.some(
+              (chapter) =>
+                chapter.courseId === module.courseId &&
+                chapter.lessons.some((lesson) => lesson.type === 'test'),
+            ),
+            409,
+          );
+        }
+        const lesson: LessonDetailDto = {
+          id: randomUUID(),
+          title,
+          type,
+          order: module.lessons.length,
+          moduleId: id,
+          ...stamp(),
+          ...(type === 'blog' ? { blog: { content: '' } } : { test: { statement: '' } }),
+        };
+        module.lessons.push(lesson);
+        if (type === 'test') questions.set(lesson.id, []);
+        return reply(lesson, 201);
+      }
+    }
+
+    if (resource === 'lessons') {
+      const { lesson, module } = getLesson(id);
+      if (!action && method === 'GET') {
+        requireCourseAccess(getCourse(module.courseId));
+        return reply({ ...lesson, completed: !isTeacher && completed.has(id) });
+      }
+      if (action === 'complete' && method === 'POST') {
+        requireStudent();
+        requireCourseAccess(getCourse(module.courseId));
+        check(lesson.type === 'blog', 400);
+        if (completed.has(id)) completed.delete(id);
+        else completed.add(id);
+        return reply({ completed: completed.has(id) });
+      }
+      requireTeacher();
+      if (!action && method === 'PUT') {
+        const { title } = await readBody<{ title: string }>(request);
+        lesson.title = title;
+        return reply(lesson);
+      }
+      if (!action && method === 'DELETE') {
+        module.lessons.splice(module.lessons.indexOf(lesson), 1);
+        module.lessons.forEach((item, index) => (item.order = index));
+        questions.delete(id);
+        return reply(null);
+      }
+      if (action === 'order' && method === 'PATCH') {
+        const { direction } = await readBody<{ direction: string }>(request);
+        move(module.lessons, id, direction);
+        return reply(null);
+      }
+      if (action === 'blog' && method === 'PUT') {
+        check(lesson.type === 'blog', 400);
+        lesson.blog = await readBody<{ content: string }>(request);
+        return reply(lesson);
+      }
+      if (action === 'test' && method === 'PUT') {
+        check(lesson.type === 'test', 400);
+        lesson.test = await readBody<{ statement: string }>(request);
+        return reply(lesson);
+      }
+    }
+
+    if (resource === 'tests') {
+      if (id === 'sessions' && action === 'my' && method === 'GET') {
+        requireStudent();
+        return reply(page(getMyResults(), url.searchParams));
+      }
+      const quiz = questions.get(id);
+      check(quiz, 404);
+      const { module } = getLesson(id);
+      requireCourseAccess(getCourse(module.courseId));
+      if (action === 'questions') {
+        if (method === 'GET') {
+          return reply(
+            isTeacher
+              ? quiz
+              : quiz.map(({ id, statement, choices, order }) => ({
+                  id,
+                  statement,
+                  choices,
+                  order,
+                })),
+          );
+        }
+        requireTeacher();
+        if (method === 'POST' || method === 'PATCH') {
+          const existing = quiz.find((question) => question.id === key);
+          if (method === 'PATCH') check(existing, 404);
+          const { statement, choices, correctChoice } = await readBody<TestQuestionDto>(request);
+          const question = {
+            id: existing?.id ?? randomUUID(),
+            statement,
+            choices,
+            correctChoice,
+            order: existing?.order ?? quiz.length,
+          };
+          if (existing) quiz[quiz.indexOf(existing)] = question;
+          else quiz.push(question);
+          return reply(question, existing ? 200 : 201);
+        }
+        if (method === 'DELETE') {
+          const index = quiz.findIndex((question) => question.id === key);
+          check(index >= 0, 404);
+          quiz.splice(index, 1);
+          quiz.forEach((question, order) => (question.order = order));
+          return reply(null);
+        }
+      }
+      if (action === 'sessions') {
+        if (method === 'GET' && key === 'my') {
+          requireStudent();
+          return reply(getMyResults().filter(({ testId }) => testId === id));
+        }
+        if (method === 'GET') {
+          requireTeacher();
+          const result = sessions.get(id)?.result;
+          return reply(
+            result
+              ? [{ ...result, sessionId: id, userId: student.id, displayName: student.displayName }]
+              : [],
+          );
+        }
+        if (method === 'POST') {
+          requireStudent();
+          check(quiz.length, 409);
+          const session = sessions.get(id) ?? { startedAt: new Date().toISOString() };
+          sessions.set(id, session);
+          return reply({
+            id,
+            testId: id,
+            userId: student.id,
+            startedAt: session.startedAt,
+            submittedAt: session.result?.submittedAt ?? null,
+          });
+        }
+      }
+    }
+
+    if (resource === 'sessions') {
+      requireStudent();
+      const session = sessions.get(id);
+      const quiz = questions.get(id);
+      check(session && quiz, 404);
+      const { module } = getLesson(id);
+      requireCourseAccess(getCourse(module.courseId));
+      if (action === 'submit' && method === 'POST') {
+        const { answers } = await readBody<{ answers: Record<string, number> }>(request);
+        if (!session.result) {
+          const totalQuestions = quiz.length;
+          check(totalQuestions, 409);
+          const correctCount = quiz.filter(
+            (question) => question.correctChoice === answers[question.id],
+          ).length;
+          session.result = {
+            correctCount,
+            totalQuestions,
+            score: (correctCount * 100) / totalQuestions,
+            submittedAt: new Date().toISOString(),
+          };
+        }
+      } else {
+        check(action === 'result' && method === 'GET', 404);
+      }
+      check(session.result, 404);
+      return reply({ ...session.result, sessionId: id, testId: id, startedAt: session.startedAt });
+    }
+
+    throw new DemoError(404);
+  }
+
+  return {
+    name: 'gochoctap-demo-api',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const url = new URL(request.url || '/', 'http://localhost');
+        if (!url.pathname.startsWith('/api/')) return next();
+        void handle(request, response, url).catch((error: unknown) => {
+          const status = error instanceof DemoError ? error.status : 500;
+          response.writeHead(status, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+          });
+          response.end(JSON.stringify({ status, message: 'Yêu cầu demo không thành công.' }));
+        });
+      });
+    },
+  };
+}

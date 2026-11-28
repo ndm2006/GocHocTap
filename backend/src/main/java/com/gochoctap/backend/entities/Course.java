@@ -19,6 +19,18 @@ public class Course {
 
   @Column private String description;
 
+  @Column(name = "chapter_number")
+  private Integer chapterNumber;
+
+  @Column(name = "short_title")
+  private String shortTitle;
+
+  @Column(name = "source_url")
+  private String sourceUrl;
+
+  @Column(name = "learning_objectives")
+  private String learningObjectives;
+
   @Column(name = "is_published", nullable = false)
   private boolean isPublished;
 
@@ -65,6 +77,22 @@ public class Course {
 
   public void setDescription(String description) {
     this.description = description;
+  }
+
+  public Integer getChapterNumber() {
+    return chapterNumber;
+  }
+
+  public String getShortTitle() {
+    return shortTitle;
+  }
+
+  public String getSourceUrl() {
+    return sourceUrl;
+  }
+
+  public String getLearningObjectives() {
+    return learningObjectives;
   }
 
   public boolean isPublished() {

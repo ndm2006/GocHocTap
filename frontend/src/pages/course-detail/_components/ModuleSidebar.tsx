@@ -147,7 +147,7 @@ export function ModuleSidebar({ courseId, visible, isAuthor = false }: ModuleSid
         </div>
       </div>
 
-      <Accordion type="multiple" defaultValue={modules.map((m) => m.id)} className="space-y-3">
+      <Accordion type="multiple" defaultValue={[modules[0].id]} className="space-y-3">
         {modules.map((module, moduleIndex) => (
           <AccordionItem
             key={module.id}
@@ -160,7 +160,7 @@ export function ModuleSidebar({ courseId, visible, isAuthor = false }: ModuleSid
                   {moduleIndex + 1}
                 </span>
                 <div className="min-w-0">
-                  <span className="font-semibold text-base text-foreground line-clamp-1">
+                  <span className="font-semibold text-base text-foreground break-words">
                     {module.title}
                   </span>
                   <span className="text-xs text-muted-foreground ml-2">
@@ -253,7 +253,7 @@ function LessonRow({
 
       {/* Title */}
       <span
-        className={`flex-1 text-sm font-medium line-clamp-1 ${
+        className={`flex-1 text-sm font-medium break-words ${
           lesson.completed
             ? 'text-muted-foreground line-through decoration-muted-foreground/40'
             : 'text-foreground'

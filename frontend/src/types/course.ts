@@ -9,6 +9,10 @@ export interface CourseDto {
   id: string;
   title: string;
   description: string;
+  chapterNumber?: number | null;
+  shortTitle?: string | null;
+  sourceUrl?: string | null;
+  learningObjectives?: string | null;
   isPublished: boolean;
   author: UserDto;
   createdAt: string;

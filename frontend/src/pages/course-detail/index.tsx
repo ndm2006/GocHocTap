@@ -86,6 +86,31 @@ export function CourseDetailPage() {
       </Link>
       <SectionHeader title={course.title} description={course.description} />
       <p className="mb-4 text-sm text-muted-foreground">Giảng viên {course.author.displayName}</p>
+      {course.sourceUrl && (
+        <section className="mb-6 max-w-3xl space-y-3 rounded-lg border bg-card p-4 sm:p-6">
+          <h2 className="text-lg font-semibold">Mục tiêu học tập</h2>
+          <ul className="list-disc space-y-1 pl-5">
+            {course.learningObjectives
+              ?.split('\n')
+              .filter(Boolean)
+              .map((goal) => (
+                <li key={goal}>{goal}</li>
+              ))}
+          </ul>
+          <p className="text-sm text-muted-foreground">
+            Bài giảng diễn giải dựa trên Kỹ thuật Phần mềm Ứng dụng (LivingBook, fossbk-spec, ©
+            2026).
+          </p>
+          <a
+            className="text-sm font-medium text-primary underline underline-offset-4"
+            href={course.sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Đọc chương gốc và xem sơ đồ, mã nguồn, tài liệu tham khảo
+          </a>
+        </section>
+      )}
       {isAuthor && (
         <Button asChild>
           <Link to={ROUTES.INSTRUCTOR_COURSE_EDITOR(id)}>Quản lý khóa học</Link>

@@ -101,7 +101,10 @@ export function LessonPage() {
       <SectionHeader title={lesson.title} />
       {lesson.type === 'blog' && (
         <div className="space-y-6">
-          <BlogLessonViewer content={lesson.blog?.content ?? ''} />
+          <BlogLessonViewer
+            content={lesson.blog?.content ?? ''}
+            structured={Boolean(course.chapterNumber)}
+          />
           {!isAuthor && (
             <Button
               variant={lesson.completed ? 'outline' : 'default'}

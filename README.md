@@ -22,6 +22,14 @@ Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 5. Quiz và lưu kết quả
 6. Tiến độ học
 
+## Xem thử giao diện
+
+Trong thư mục frontend, chạy **pnpm install --frozen-lockfile** rồi **pnpm dev:demo**. Mở [http://localhost:5173/courses](http://localhost:5173/courses) để xem 12 khóa đã xuất bản theo thứ tự chương.
+
+Chọn **Bắt đầu ngay** để vào vai học viên hoặc giảng viên mẫu. Học viên đã ghi danh một khóa và có một yêu cầu đang chờ duyệt. Hãy đăng xuất để đổi vai trò. Mọi thao tác demo được lưu trong bộ nhớ đến khi khởi động lại Vite.
+
+Chế độ này dùng API mô phỏng và dữ liệu từ seed Flyway. Dùng **pnpm dev** cùng backend để kiểm thử Google, PostgreSQL và phân quyền thực tế.
+
 ## Chạy trên máy
 
 Cần Java 21, Node.js 24, pnpm 10, Docker Compose và Google OAuth client loại **Web application**.
@@ -41,7 +49,9 @@ Compose dùng tên dự án riêng `gochoctap-dev` và `gochoctap-prod` với vo
 
 ### Dữ liệu mẫu
 
-Flyway tạo 12 khóa theo [12 chương Kỹ thuật phần mềm ứng dụng](https://fossbk-spec.github.io/ktpmud-book/syllabus), mỗi khóa có hai chương, bốn bài học văn bản và một quiz cuối khóa. Trong đó 11 khóa đã xuất bản và một khóa nháp. Các khóa thuộc email đầu tiên trong `TEACHER_EMAILS`. Điền danh sách trước lần khởi tạo DB nếu cần dữ liệu mẫu.
+Flyway cập nhật 12 khóa theo chương 1–12 của [giáo trình Kỹ thuật phần mềm ứng dụng](https://fossbk-spec.github.io/ktpmud-book/syllabus), do LivingBook (fossbk-spec) công bố. Chương 0 là phần dẫn nhập. Bản công khai ghi bản quyền © 2026. Góc Học Tập dùng bài giảng diễn giải, ví dụ tự biên soạn và liên kết trực tiếp tới từng phần của bản gốc.
+
+Mỗi khóa có mục tiêu, phần lý thuyết, tình huống, thực hành, câu hỏi tự kiểm tra và tài liệu đọc thêm. Bản gốc chứa thêm sơ đồ, mã và bài tập chi tiết. Migration giữ nguyên ID của các bài ôn tập và quiz đã có để bảo toàn tiến độ và điểm. Các khóa thuộc email đầu tiên trong `TEACHER_EMAILS` khi khởi tạo DB mới.
 
 ### Đóng gói
 

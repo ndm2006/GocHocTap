@@ -41,12 +41,13 @@ export function CourseListPage() {
     const reqId = ++requestRef.current;
     try {
       const res = await api.get<PageResponse<CourseDto>>('/api/courses', {
-        params: {
-          search: debouncedSearch || undefined,
-          page,
-          size: 12,
-          sort: 'createdAt,desc',
-        },
+        params: new URLSearchParams([
+          ['search', debouncedSearch],
+          ['page', String(page)],
+          ['size', '12'],
+          ['sort', 'chapterNumber,asc'],
+          ['sort', 'createdAt,desc'],
+        ]),
       });
       if (reqId === requestRef.current) {
         setCourses(res.data);

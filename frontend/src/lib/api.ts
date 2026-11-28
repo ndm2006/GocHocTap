@@ -23,6 +23,10 @@ const api = axios.create({
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (axios.isCancel(error)) {
+      return Promise.reject(error);
+    }
+
     if (!axios.isAxiosError(error) || !error.response) {
       toast.error('Không thể kết nối đến server.');
       return Promise.reject(error);

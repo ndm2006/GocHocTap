@@ -97,6 +97,11 @@ export function MainLayout() {
         </div>
       </header>
 
+      {import.meta.env.DEV && import.meta.env.MODE === 'demo' && (
+        <p className="border-b bg-muted px-4 py-2 text-center text-sm text-muted-foreground">
+          Chế độ xem thử · Dữ liệu đặt lại khi khởi động lại frontend
+        </p>
+      )}
       <main className="flex-1 flex flex-col">
         <Outlet />
       </main>

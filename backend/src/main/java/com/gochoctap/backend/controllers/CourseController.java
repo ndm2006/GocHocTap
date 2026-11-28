@@ -25,7 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class CourseController {
 
   private static final Set<String> ALLOWED_SORT_FIELDS =
-      Set.of("title", "createdAt", "updatedAt", "id");
+      Set.of("title", "createdAt", "updatedAt", "id", "chapterNumber");
 
   private final CourseService courseService;
   private final EnrollmentService enrollmentService;
