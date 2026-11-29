@@ -120,7 +120,7 @@ export function NotificationMenu() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[min(24rem,calc(100vw-2rem))]">
-        <div className="p-3">
+        <div className="p-2">
           <DesktopPushToggle menu />
         </div>
         <DropdownMenuSeparator />

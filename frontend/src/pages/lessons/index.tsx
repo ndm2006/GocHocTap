@@ -113,7 +113,7 @@ export function LessonPage() {
             <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
             <span className="font-medium text-foreground">
               {lesson.type === 'test'
-                ? 'Quiz cuối khóa'
+                ? 'Bài kiểm tra cuối khóa'
                 : `Bài ${index + 1}/${lessons.filter(({ type }) => type !== 'test').length}`}
             </span>
           </li>

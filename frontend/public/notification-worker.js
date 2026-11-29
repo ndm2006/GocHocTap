@@ -16,6 +16,7 @@ self.addEventListener('push', (event) => {
       if (!subscription) return;
       return self.registration.showNotification(payload.title, {
         body: payload.body,
+        silent: true,
         icon: '/notification-icon.png',
         badge: '/notification-icon.png',
         tag: `gochoctap-${payload.id}`,

@@ -31,11 +31,11 @@ export function EditModuleDialog({ module, open, onOpenChange, onSuccess }: Edit
     setIsSubmitting(true);
     try {
       await api.put(`/api/modules/${module.id}`, { title: title.trim() });
-      toast.success('Cập nhật học phần thành công');
+      toast.success('Cập nhật chương thành công');
       onSuccess();
       onOpenChange(false);
     } catch {
-      toast.error('Có lỗi xảy ra khi cập nhật học phần');
+      toast.error('Có lỗi xảy ra khi cập nhật chương');
     } finally {
       setIsSubmitting(false);
     }
@@ -45,12 +45,12 @@ export function EditModuleDialog({ module, open, onOpenChange, onSuccess }: Edit
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Sửa học phần</DialogTitle>
-          <DialogDescription>Thay đổi tiêu đề của học phần này.</DialogDescription>
+          <DialogTitle>Sửa chương</DialogTitle>
+          <DialogDescription>Thay đổi tiêu đề của chương này.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 pt-4">
           <div className="space-y-1.5">
-            <Label htmlFor="title">Tên học phần</Label>
+            <Label htmlFor="title">Tên chương</Label>
             <Input
               id="title"
               value={title}

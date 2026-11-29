@@ -53,7 +53,7 @@ export function TestTakePage() {
 
   return (
     <PageShell>
-      <SectionHeader title="Quiz cuối khóa" />
+      <SectionHeader title="Bài kiểm tra cuối khóa" />
       {failed ? (
         <ErrorState message="Không thể tải câu hỏi." />
       ) : !questions ? (

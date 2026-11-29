@@ -143,7 +143,7 @@ export function CourseEditorPage() {
               </Button>
               <Button onClick={() => setIsAddModuleOpen(true)}>
                 <Plus className="w-4 h-4 mr-2" />
-                Thêm học phần
+                Thêm chương
               </Button>
             </div>
           }

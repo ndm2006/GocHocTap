@@ -46,11 +46,11 @@ export function ModuleItem({
     setIsDeleting(true);
     try {
       await api.delete(`/api/modules/${module.id}`);
-      toast.success('Xóa học phần thành công');
+      toast.success('Xóa chương thành công');
       onModulesChange();
       setIsDeleteDialogOpen(false);
     } catch {
-      toast.error('Có lỗi xảy ra khi xóa học phần');
+      toast.error('Có lỗi xảy ra khi xóa chương');
     } finally {
       setIsDeleting(false);
     }
@@ -158,11 +158,11 @@ export function ModuleItem({
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xóa học phần?</AlertDialogTitle>
+            <AlertDialogTitle>Xóa chương?</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2">
                 <p>
-                  Bạn sắp xóa học phần{' '}
+                  Bạn sắp xóa chương{' '}
                   <span className="font-semibold text-foreground">"{module.title}"</span> và tất cả{' '}
                   {module.lessons.length} bài học bên trong.
                 </p>

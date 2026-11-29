@@ -116,7 +116,7 @@ export function LessonEditorPage() {
               onClick={() => navigate(-1)} // Navigate back to Course Editor
             >
               <ArrowLeft className="w-4 h-4" />
-              Quay lại quản lý học phần
+              Quay lại quản lý chương
             </Button>
             <div className="space-y-2 max-w-xl">
               <h1 className="text-3xl font-bold tracking-tight">Chỉnh sửa bài học</h1>

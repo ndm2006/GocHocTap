@@ -144,7 +144,7 @@ export function ModuleSidebar({ courseId, visible, isAuthor = false }: ModuleSid
         <SidebarHeading />
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <span>
-            {modules.length} học phần • {totalLessons} bài học
+            {modules.length} chương • {totalLessons} bài học
           </span>
           {!isAuthor && completedLessons > 0 && (
             <Badge variant="secondary" className="gap-1">
@@ -180,7 +180,7 @@ export function ModuleSidebar({ courseId, visible, isAuthor = false }: ModuleSid
             <AccordionContent className="pb-4">
               {!module.lessons.some(({ type }) => type !== 'test') ? (
                 <p className="text-sm text-muted-foreground italic pl-10">
-                  Chưa có bài học trong học phần này.
+                  Chưa có bài học trong chương này.
                 </p>
               ) : (
                 <div className="space-y-1">
@@ -224,7 +224,7 @@ function SidebarHeading() {
 const lessonTypeConfig = {
   blog: { icon: FileText, label: 'Bài viết', color: 'text-emerald-500' },
   video: { icon: Video, label: 'Bài video', color: 'text-sky-500' },
-  test: { icon: CheckSquare, label: 'Quiz cuối khóa', color: 'text-amber-500' },
+  test: { icon: CheckSquare, label: 'Bài kiểm tra cuối khóa', color: 'text-amber-500' },
 } as const;
 
 function LessonRow({

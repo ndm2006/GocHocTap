@@ -36,12 +36,12 @@ export function CreateModuleDialog({
     setIsSubmitting(true);
     try {
       await api.post(`/api/courses/${courseId}/modules`, { title: title.trim() });
-      toast.success('Thêm học phần thành công');
+      toast.success('Thêm chương thành công');
       onSuccess();
       onOpenChange(false);
       setTitle('');
     } catch {
-      toast.error('Có lỗi xảy ra khi thêm học phần');
+      toast.error('Có lỗi xảy ra khi thêm chương');
     } finally {
       setIsSubmitting(false);
     }
@@ -51,14 +51,14 @@ export function CreateModuleDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Thêm học phần mới</DialogTitle>
+          <DialogTitle>Thêm chương mới</DialogTitle>
           <DialogDescription>
-            Tạo một học phần mới để nhóm các bài học lại với nhau.
+            Tạo một chương mới để nhóm các bài học lại với nhau.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 pt-4">
           <div className="space-y-1.5">
-            <Label htmlFor="title">Tên học phần</Label>
+            <Label htmlFor="title">Tên chương</Label>
             <Input
               id="title"
               placeholder="VD: Nhập môn React..."
@@ -78,7 +78,7 @@ export function CreateModuleDialog({
               Hủy
             </Button>
             <Button type="submit" disabled={!title.trim() || isSubmitting}>
-              {isSubmitting ? 'Đang lưu...' : 'Thêm học phần'}
+              {isSubmitting ? 'Đang lưu...' : 'Thêm chương'}
             </Button>
           </DialogFooter>
         </form>

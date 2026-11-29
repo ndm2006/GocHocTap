@@ -110,7 +110,7 @@ Chủ khóa đăng, sửa hoặc xóa thông báo trong **Bảng tin khóa học
 2. Khởi động lại backend. Dùng trang qua HTTPS, hoặc dùng localhost khi phát triển. Safari trên iOS cần thêm ứng dụng vào Màn hình chính và mở từ biểu tượng đó.
 3. Sau khi đăng nhập, chọn **Cho phép** trong hộp thoại của Góc Học Tập rồi xác nhận với trình duyệt. Chọn **Để sau** để hoãn 7 ngày. Bật hoặc tắt từng thiết bị trong menu chuông hoặc **Hồ sơ cá nhân**. Khi đã chặn trong trình duyệt, dùng cài đặt quyền của trang để bật lại.
 4. Dùng hai tài khoản và hai phiên trình duyệt. Học viên bật thông báo, chuyển tab, giảng viên duyệt ghi danh. Bấm thông báo hệ thống để mở khóa. Tắt công tắc, lưu bài mới rồi kiểm tra chuông trong ứng dụng vẫn nhận tin. Bật lại và thử với một bài mới khác. Vị trí và khả năng hiển thị thông báo do trình duyệt và hệ điều hành điều khiển.
-5. Web Push dùng dịch vụ của trình duyệt. Nếu bỏ trống cấu hình VAPID, bảng tin và chuông trong ứng dụng vẫn hoạt động.
+5. Thông báo máy tính hiển thị im lặng. Có thể bật hoặc tắt trong menu chuông hoặc trang hồ sơ. Web Push dùng dịch vụ của trình duyệt. Nếu bỏ trống cấu hình VAPID, bảng tin và chuông trong ứng dụng vẫn hoạt động.
 
 Chủ khóa xem trạng thái, thời gian và chi tiết từng câu trong bảng điểm quiz. Bài nộp trước migration vẫn hiển thị điểm đã lưu. Chi tiết đáp án được lưu từ các lượt nộp mới.
 

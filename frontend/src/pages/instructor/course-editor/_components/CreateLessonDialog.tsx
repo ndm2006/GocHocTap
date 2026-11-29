@@ -66,7 +66,7 @@ export function CreateLessonDialog({
         <DialogHeader>
           <DialogTitle>Thêm bài học mới</DialogTitle>
           <DialogDescription>
-            Tạo một bài học mới trong học phần này. Bạn có thể chọn loại bài học.
+            Tạo một bài học mới trong chương này. Bạn có thể chọn loại bài học.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 pt-4">
@@ -95,7 +95,7 @@ export function CreateLessonDialog({
               <SelectContent>
                 <SelectItem value="blog">Bài viết</SelectItem>
                 <SelectItem value="video">Bài video</SelectItem>
-                <SelectItem value="test">Quiz cuối khóa</SelectItem>
+                <SelectItem value="test">Bài kiểm tra cuối khóa</SelectItem>
               </SelectContent>
             </Select>
           </div>

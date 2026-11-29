@@ -101,8 +101,8 @@ export function ModuleList({ modules: propModules, onModulesChange }: ModuleList
     return (
       <EmptyState
         icon={Book}
-        title="Chưa có học phần nào"
-        description="Khóa học này chưa có nội dung. Hãy bắt đầu bằng cách thêm học phần đầu tiên."
+        title="Chưa có chương nào"
+        description="Khóa học này chưa có nội dung. Hãy bắt đầu bằng cách thêm chương đầu tiên."
       />
     );
   }
