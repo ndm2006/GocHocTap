@@ -9,6 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
  *   {canManageCourse && <Button>Tạo khóa học</Button>}
  */
 export const PERMISSION = {
+  ADMIN: 1n,
   /** Bit 1: Quản lý khóa học của mình */
   MANAGE_OWN_COURSES: 1n << 1n,
   /** Bit 2: Đăng ký khóa học */

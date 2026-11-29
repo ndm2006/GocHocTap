@@ -21,6 +21,8 @@ export type CurrentUserResponse =
   | {
       authenticated: true;
       id: string;
+      email: string;
+      username: string;
       displayName: string | null;
       avatarUrl: string | null;
       roles: string[];
@@ -29,6 +31,8 @@ export type CurrentUserResponse =
 
 export class CurrentUser {
   id: string;
+  email: string;
+  username: string;
   displayName: string | null;
   avatarUrl: string | null;
   roles: string[];
@@ -36,12 +40,16 @@ export class CurrentUser {
 
   constructor(
     id: string,
+    email: string,
+    username: string,
     displayName: string | null | undefined,
     avatarUrl: string | null | undefined,
     roles: string[] | undefined,
     permissions: string | undefined,
   ) {
     this.id = id;
+    this.email = email;
+    this.username = username;
     this.displayName = displayName ?? null;
     this.avatarUrl = avatarUrl ?? null;
     this.roles = roles || [];

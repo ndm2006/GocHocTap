@@ -1,5 +1,6 @@
 package com.gochoctap.backend.entities;
 
+import com.gochoctap.backend.common.util.StringUtil;
 import jakarta.persistence.*;
 import java.time.ZonedDateTime;
 import java.util.Set;
@@ -32,6 +33,9 @@ public class User {
   @Column(name = "display_name", nullable = false)
   private String displayName;
 
+  @Column(nullable = false, unique = true)
+  private String username;
+
   @Column(name = "avatar_url")
   private String avatarUrl;
 
@@ -52,6 +56,8 @@ public class User {
     this.email = email;
     this.displayName = displayName;
     this.avatarUrl = avatarUrl;
+    this.username =
+        StringUtil.generateBaseSuffixUsername(displayName).toLowerCase(java.util.Locale.ROOT);
   }
 
   public Long getId() {
@@ -64,6 +70,14 @@ public class User {
 
   public void setEmail(String email) {
     this.email = email;
+  }
+
+  public String getUsername() {
+    return username;
+  }
+
+  public void setUsername(String username) {
+    this.username = username;
   }
 
   public String getDisplayName() {

@@ -1,5 +1,6 @@
 package com.gochoctap.backend.services;
 
+import com.gochoctap.backend.common.PermissionConstants;
 import com.gochoctap.backend.entities.User;
 import com.gochoctap.backend.entities.UserRole;
 import com.gochoctap.backend.repositories.UserRepository;
@@ -26,6 +27,11 @@ public class PermissionService {
     long permissions = permissionsOpt.get();
 
     return (permissions & requiredBit) != 0;
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isAdmin(OAuth2User principal) {
+    return hasPermission(principal, PermissionConstants.ADMIN);
   }
 
   private Optional<Long> resolvePermissions(OAuth2User principal) {

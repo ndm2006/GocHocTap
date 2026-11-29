@@ -16,7 +16,7 @@ import { GocHocTap } from '@/components/GocHocTap';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { ROUTES } from '@/lib/routes';
 
-import { useIsInstructor } from '@/lib/permissions';
+import { PERMISSION, useIsInstructor, usePermission } from '@/lib/permissions';
 
 const UserButtonDropdown = ({
   user,
@@ -26,6 +26,8 @@ const UserButtonDropdown = ({
   logout: () => Promise<void>;
 }) => {
   const isInstructor = useIsInstructor();
+  const isAdmin = usePermission(PERMISSION.ADMIN);
+  const role = isAdmin ? 'Quản trị viên' : isInstructor ? 'Giảng viên' : 'Học viên';
 
   return (
     <DropdownMenu>
@@ -38,11 +40,18 @@ const UserButtonDropdown = ({
           </Avatar>
         </Button>
       </DropdownMenuTrigger>
-      {/* Dropdown content can be added here in the future */}
       <DropdownMenuContent>
         <DropdownMenuGroup>
-          <DropdownMenuLabel>{isInstructor ? 'Giảng viên' : 'Học viên'}</DropdownMenuLabel>
-          {!isInstructor && (
+          <DropdownMenuLabel>{role}</DropdownMenuLabel>
+          <DropdownMenuItem asChild>
+            <Link to={ROUTES.PROFILE}>Hồ sơ cá nhân</Link>
+          </DropdownMenuItem>
+          {isAdmin && (
+            <DropdownMenuItem asChild>
+              <Link to={ROUTES.ADMIN_USERS}>Quản lý người dùng</Link>
+            </DropdownMenuItem>
+          )}
+          {!isInstructor && !isAdmin && (
             <DropdownMenuItem asChild>
               <Link to={ROUTES.DASHBOARD}>Khóa của tôi</Link>
             </DropdownMenuItem>

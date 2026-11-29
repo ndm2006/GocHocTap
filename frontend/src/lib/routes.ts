@@ -13,6 +13,9 @@ export const ROUTES = {
   COURSES: '/courses',
   COURSE_DETAIL: (id: string) => `/courses/${id}`,
   ABOUT: '/about',
+  PROFILE: '/profile',
+  ADMIN_DASHBOARD: '/admin',
+  ADMIN_USERS: '/admin/users',
 
   // ── Classroom (Enrolled student) ───────────────
   CLASSROOM: (courseId: string) => `/courses/${courseId}/classroom`,

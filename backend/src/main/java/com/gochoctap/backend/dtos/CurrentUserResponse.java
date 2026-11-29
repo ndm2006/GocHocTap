@@ -11,17 +11,19 @@ import java.util.List;
 public record CurrentUserResponse(
     boolean authenticated,
     Long id,
+    String email,
+    String username,
     String displayName,
     String avatarUrl,
     List<String> roles,
     @JsonFormat(shape = JsonFormat.Shape.STRING) Long permissions,
     String error) {
   public static CurrentUserResponse unauthenticated() {
-    return new CurrentUserResponse(false, null, null, null, null, null, null);
+    return new CurrentUserResponse(false, null, null, null, null, null, null, null, null);
   }
 
   public static CurrentUserResponse error(String error) {
-    return new CurrentUserResponse(false, null, null, null, null, null, error);
+    return new CurrentUserResponse(false, null, null, null, null, null, null, null, error);
   }
 
   public static CurrentUserResponse authenticated(User user) {
@@ -36,6 +38,8 @@ public record CurrentUserResponse(
     return new CurrentUserResponse(
         true,
         user.getId(),
+        user.getEmail(),
+        user.getUsername(),
         user.getDisplayName(),
         user.getAvatarUrl(),
         roles.stream().map(Role::getName).toList(),

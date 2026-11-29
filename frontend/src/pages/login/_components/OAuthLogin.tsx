@@ -5,8 +5,8 @@ import { GocHocTap } from '@/components/GocHocTap';
 
 export function OAuthLogin() {
   const isDemo = import.meta.env.DEV && import.meta.env.MODE === 'demo';
-  const handleLogin = (provider: string) => {
-    window.location.href = `/oauth2/authorization/${provider}`;
+  const handleLogin = () => {
+    window.location.href = '/oauth2/authorization/google';
   };
 
   return (
@@ -44,7 +44,7 @@ export function OAuthLogin() {
             variant="outline"
             size="lg"
             className="w-full h-12 rounded-xl text-base justify-start px-6 gap-4 hover:bg-accent hover:text-accent-foreground transition-colors shadow-sm"
-            onClick={() => handleLogin('google')}
+            onClick={handleLogin}
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
               <path

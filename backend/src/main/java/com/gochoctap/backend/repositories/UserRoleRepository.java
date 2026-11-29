@@ -12,6 +12,10 @@ import org.springframework.stereotype.Repository;
 public interface UserRoleRepository extends JpaRepository<UserRole, UserRoleId> {
   void deleteByIdUserId(Long userId);
 
+  boolean existsByIdUserId(Long userId);
+
+  long countByIdRoleName(String roleName);
+
   boolean existsByIdUserIdAndIdRoleName(Long userId, String roleName);
 
   @Query("select ur from UserRole ur join fetch ur.role where ur.user.id = :userId")

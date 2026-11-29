@@ -4,7 +4,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import type { AccessStatus, CourseDto, LessonDetailDto, ModuleDto } from './src/types/course';
 import type { TestQuestionDto } from './src/types/question';
-import type { UserDto } from './src/types/user';
 import type { PageResponse } from './src/types/api';
 
 interface SeedCourse {
@@ -33,8 +32,6 @@ interface QuizResult {
   submittedAt: string;
 }
 
-const teacher: UserDto = { id: 'demo-teacher', displayName: 'Giảng viên mẫu', avatarUrl: null };
-const student: UserDto = { id: 'demo-student', displayName: 'Học viên mẫu', avatarUrl: null };
 const stamp = () => {
   const now = new Date().toISOString();
   return { createdAt: now, updatedAt: now };
@@ -111,6 +108,20 @@ export function demoApi(): Plugin {
     'utf8',
   );
   const curriculum: CurriculumCourse[] = JSON.parse(curriculumSql.split('$curriculum$')[1]);
+  const teacher = {
+    id: 'demo-teacher',
+    displayName: 'Giảng viên mẫu',
+    avatarUrl: null,
+    email: 'teacher@example.org',
+    username: 'giang_vien_mau',
+  };
+  const student = {
+    id: 'demo-student',
+    displayName: 'Học viên mẫu',
+    avatarUrl: null,
+    email: 'student@example.org',
+    username: 'hoc_vien_mau',
+  };
   const courses: CourseDto[] = [];
   const modules: DemoModule[] = [];
   const questions = new Map<string, TestQuestionDto[]>();
@@ -255,6 +266,29 @@ export function demoApi(): Plugin {
           ? { ...user, authenticated: true, roles: [role], permissions: isTeacher ? '18' : '36' }
           : { authenticated: false },
       );
+    }
+    if (resource === 'users' && id === 'me' && method === 'PATCH') {
+      check(user, 401);
+      const body = await readBody<{ displayName?: string; username?: string }>(request);
+      const displayName =
+        typeof body.displayName === 'string' ? body.displayName.trim() : user.displayName;
+      const username =
+        typeof body.username === 'string' ? body.username.toLowerCase() : user.username;
+      check(displayName.length >= 2 && displayName.length <= 100, 400);
+      check(/^[a-z0-9_]{3,30}$/.test(username), 400);
+      check((isTeacher ? student : teacher).username !== username, 409);
+      user.displayName = displayName;
+      user.username = username;
+      return reply({
+        ...user,
+        authenticated: true,
+        roles: [role],
+        permissions: isTeacher ? '18' : '36',
+      });
+    }
+    if (resource === 'admin') {
+      requireUser();
+      throw new DemoError(403);
     }
     if (resource === 'logout' && method === 'POST') {
       response.setHeader(

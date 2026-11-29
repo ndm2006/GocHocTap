@@ -17,6 +17,7 @@ Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 4. Chương và bài học
 5. Quiz và lưu kết quả
 6. Tiến độ học
+7. Quản trị và hồ sơ nâng cao
 
 ## Kiểm tra nghiệm thu
 
@@ -28,10 +29,10 @@ Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 | 4 | Các chương và bài hiển thị theo thứ tự giảng viên đặt. Ký tự trong nội dung hiển thị dưới dạng văn bản. |
 | 5 | Quiz cuối khóa cho một lượt nộp, mỗi câu cùng điểm. API đề học viên không gửi đáp án. Điểm không đổi khi nộp lại hoặc sửa câu hỏi sau đó. |
 | 6 | Tải lại **Khóa của tôi** hiển thị đúng số bài đã hoàn thành, tổng số bài và điểm quiz nếu đã nộp. |
+| 7 | Admin đổi vai trò và lần đăng nhập Google tiếp theo giữ vai trò mới. Học viên gọi API quản trị nhận 403. Người dùng chỉnh được hồ sơ của mình. |
 
 ## Hướng phát triển
 
-7. Quản trị và hồ sơ nâng cao
 8. Soạn nội dung nâng cao
 9. Tải và quản lý tệp
 10. Thông báo khóa học

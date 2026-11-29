@@ -38,6 +38,7 @@ spring:
 
 
 app:
+  admin-emails: ${ADMIN_EMAILS:}
   teacher-emails: ${TEACHER_EMAILS:}
   frontend:
     oauth2-redirect-uri: http://localhost:${FRONTEND_PORT:5173}/login

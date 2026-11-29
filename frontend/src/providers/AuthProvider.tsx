@@ -13,51 +13,64 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [authValue, setAuthValue] = useState<AuthContextType | null>(null);
   const navigate = useNavigate();
 
-  const fetchCurrentUser = useCallback(async () => {
-    try {
-      const response = await api.get<CurrentUserResponse>('/api/users/me', {
-        validateStatus: (status) => status >= 200 && status < 500,
-      });
-
-      if (response.status >= 400) {
-        setAuthValue(unauthenticatedAuthValue);
-        return;
-      }
-
-      const data = response.data;
-
-      if (data.authenticated === true) {
-        const user = new CurrentUser(
-          data.id,
-          data.displayName,
-          data.avatarUrl,
-          data.roles,
-          data.permissions,
-        );
-
-        setAuthValue({
-          isAuthenticated: true,
-          user,
-          logout: async () => {
-            await api.post('/api/logout');
-            setAuthValue(unauthenticatedAuthValue);
-            navigate('/');
-          },
+  const fetchCurrentUser = useCallback(
+    async function refreshUser() {
+      try {
+        const response = await api.get<CurrentUserResponse>('/api/users/me', {
+          validateStatus: (status) => status >= 200 && status < 500,
         });
-      } else {
+
+        if (response.status >= 400) {
+          setAuthValue(unauthenticatedAuthValue);
+          return;
+        }
+
+        const data = response.data;
+
+        if (data.authenticated === true) {
+          const user = new CurrentUser(
+            data.id,
+            data.email,
+            data.username,
+            data.displayName,
+            data.avatarUrl,
+            data.roles,
+            data.permissions,
+          );
+
+          setAuthValue({
+            isAuthenticated: true,
+            user,
+            refreshUser,
+            logout: async () => {
+              await api.post('/api/logout');
+              setAuthValue(unauthenticatedAuthValue);
+              navigate('/');
+            },
+          });
+        } else {
+          setAuthValue(unauthenticatedAuthValue);
+        }
+      } catch (error) {
+        console.error('Failed to fetch user data', error);
         setAuthValue(unauthenticatedAuthValue);
       }
-    } catch (error) {
-      console.error('Failed to fetch user data', error);
-      setAuthValue(unauthenticatedAuthValue);
-    }
-  }, [navigate]);
+    },
+    [navigate],
+  );
 
   useEffect(() => {
     const t = setTimeout(() => {
       fetchCurrentUser();
     }, 0);
-    return () => clearTimeout(t);
+    function refreshOnFocus() {
+      if (document.visibilityState === 'visible') void fetchCurrentUser();
+    }
+    window.addEventListener('focus', refreshOnFocus);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('focus', refreshOnFocus);
+    };
   }, [fetchCurrentUser]);
 
   return <AuthContext.Provider value={authValue}>{children}</AuthContext.Provider>;

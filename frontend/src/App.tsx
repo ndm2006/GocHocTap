@@ -14,6 +14,8 @@ import { Toaster } from '@/components/ui/sonner';
 import { ROUTES } from '@/lib/routes';
 import { PERMISSION } from '@/lib/permissions';
 import { AboutPage } from '@/pages/about';
+import { ProfilePage } from '@/pages/profile';
+import { AdminDashboardPage } from '@/pages/admin';
 import { ClassroomPage } from '@/pages/classroom/ClassroomPage';
 import { Dashboard } from '@/pages/dashboard';
 import { LessonPage } from '@/pages/lessons';
@@ -37,11 +39,18 @@ function App() {
               </Route>
               <Route element={<ProtectedRoute />}>
                 <Route element={<MainLayout />}>
+                  <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
                   <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
                   <Route path={ROUTES.CLASSROOM(':id')} element={<ClassroomPage />} />
                   <Route path={ROUTES.LESSON(':courseId', ':lessonId')} element={<LessonPage />} />
                   <Route path={ROUTES.TEST_TAKE(':testId')} element={<TestTakePage />} />
                   <Route path={ROUTES.TEST_RESULT(':sessionId')} element={<TestResultPage />} />
+                </Route>
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission={PERMISSION.ADMIN} />}>
+                <Route element={<MainLayout />}>
+                  <Route path={ROUTES.ADMIN_DASHBOARD} element={<AdminDashboardPage />} />
+                  <Route path={ROUTES.ADMIN_USERS} element={<AdminDashboardPage />} />
                 </Route>
               </Route>
               <Route element={<GuestRoute />}>
