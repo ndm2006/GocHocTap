@@ -6,6 +6,7 @@ import type { Plugin } from 'vite';
 import type { AccessStatus, CourseDto, LessonDetailDto, ModuleDto } from './src/types/course';
 import type { FileDto } from './src/types/file';
 import type { TestQuestionDto } from './src/types/question';
+import type { AnnouncementDto, NotificationDto } from './src/types/notification';
 import type { PageResponse } from './src/types/api';
 
 interface SeedCourse {
@@ -187,6 +188,41 @@ export function demoApi(): Plugin {
     ['demo-course-2', 'requested'],
   ]);
   const completed = new Set<string>(['demo-course-1-chapter-1-lesson-1']);
+  const announcements = new Map<string, AnnouncementDto[]>();
+  const inbox: NotificationDto[] = [];
+  const pendingLessonReminders = new Set<string>();
+
+  function notify(
+    course: CourseDto,
+    kind: NotificationDto['kind'],
+    message: string,
+    lessonId: string | null = null,
+    announcementId: string | null = null,
+  ) {
+    if (
+      kind !== 'APPROVED' &&
+      kind !== 'REJECTED' &&
+      (!course.isPublished || enrollment.get(course.id) !== 'enrolled')
+    )
+      return;
+    inbox.unshift({
+      id: randomUUID(),
+      courseId: course.id,
+      lessonId,
+      announcementId,
+      kind,
+      message,
+      createdAt: stamp().createdAt,
+      readAt: null,
+    });
+  }
+
+  function notifyNewLesson(course: CourseDto, lesson: LessonDetailDto) {
+    if (course.isPublished && pendingLessonReminders.delete(lesson.id)) {
+      notify(course, 'LESSON', lesson.title, lesson.id);
+    }
+  }
+
   const sessions = new Map<
     string,
     {
@@ -389,6 +425,39 @@ export function demoApi(): Plugin {
       return reply(null);
     }
 
+    if (resource === 'push' && id === 'settings' && method === 'GET') {
+      requireUser();
+      return reply({ publicKey: null, promptAfter: null });
+    }
+    if (resource === 'notifications') {
+      requireUser();
+      const items = isTeacher
+        ? []
+        : inbox.filter((item) =>
+            courses.some(
+              (course) =>
+                course.id === item.courseId &&
+                (item.kind === 'APPROVED' ||
+                  item.kind === 'REJECTED' ||
+                  (course.isPublished && enrollment.get(course.id) === 'enrolled')),
+            ),
+          );
+      if (method === 'PATCH' && (id === 'read' || action === 'read')) {
+        items
+          .filter((item) => id === 'read' || item.id === id)
+          .forEach((item) => {
+            item.readAt ??= stamp().createdAt;
+          });
+        return reply(null);
+      }
+      check(method === 'GET', 404);
+      const offset = 20 * Math.max(0, Number(url.searchParams.get('page') ?? '0'));
+      return reply({
+        items: items.slice(offset, offset + 20),
+        unread: items.filter((item) => !item.readAt).length,
+      });
+    }
+
     if (resource === 'files') {
       requireUser();
       if (id === 'upload' && method === 'POST') {
@@ -544,6 +613,55 @@ export function demoApi(): Plugin {
           requireTeacher();
           check(enrollment.get(id) === 'requested', 404);
           enrollment.set(id, method === 'DELETE' ? 'rejected' : 'enrolled');
+          notify(course, method === 'DELETE' ? 'REJECTED' : 'APPROVED', course.title);
+          return reply(null);
+        }
+      }
+      if (action === 'announcements') {
+        const items = announcements.get(id) ?? [];
+        if (method === 'GET') {
+          requireCourseAccess(course);
+          if (!key) return reply(page(items, url.searchParams));
+          const item = items.find(({ id }) => id === key);
+          check(item, 404);
+          return reply(item);
+        }
+        requireTeacher();
+        if (method === 'POST' || method === 'PUT') {
+          const { title, content } = await readBody<{ title: string; content: string }>(request);
+          check(
+            title?.trim() && content?.trim() && title.length <= 200 && content.length <= 10000,
+            400,
+          );
+          if (method === 'POST') {
+            const item = {
+              id: randomUUID(),
+              title,
+              content,
+              courseId: id,
+              author: teacher,
+              ...stamp(),
+            };
+            announcements.set(id, [item, ...items]);
+            notify(course, 'ANNOUNCEMENT', title, null, item.id);
+            return reply(item, 201);
+          }
+          const item = items.find(({ id }) => id === key);
+          check(item, 404);
+          Object.assign(item, { title, content, updatedAt: stamp().updatedAt });
+          return reply(item);
+        }
+        if (method === 'DELETE') {
+          check(
+            items.some(({ id }) => id === key),
+            404,
+          );
+          announcements.set(
+            id,
+            items.filter(({ id }) => id !== key),
+          );
+          const index = inbox.findIndex((item) => item.announcementId === key);
+          if (index >= 0) inbox.splice(index, 1);
           return reply(null);
         }
       }
@@ -648,6 +766,7 @@ export function demoApi(): Plugin {
           ...(type === 'test' && { test: { statement: '' } }),
         };
         module.lessons.push(lesson);
+        pendingLessonReminders.add(lesson.id);
         if (type === 'test') questions.set(lesson.id, []);
         return reply(lesson, 201);
       }
@@ -687,6 +806,7 @@ export function demoApi(): Plugin {
       if (action === 'blog' && method === 'PUT') {
         check(lesson.type === 'blog', 400);
         lesson.blog = await readBody<NonNullable<LessonDetailDto['blog']>>(request);
+        if (lesson.blog.content.trim()) notifyNewLesson(getCourse(module.courseId), lesson);
         return reply(lesson);
       }
       if (action === 'video' && method === 'PUT') {
@@ -697,6 +817,7 @@ export function demoApi(): Plugin {
         const video = extractEmbed(providerValue, provider);
         check(video, 400);
         lesson.video = { provider: video.provider, providerValue: video.providerValue };
+        notifyNewLesson(getCourse(module.courseId), lesson);
         return reply(lesson);
       }
       if (action === 'test' && method === 'PUT') {
@@ -713,7 +834,7 @@ export function demoApi(): Plugin {
       }
       const quiz = questions.get(id);
       check(quiz, 404);
-      const { module } = getLesson(id);
+      const { module, lesson } = getLesson(id);
       requireCourseAccess(getCourse(module.courseId));
       if (action === 'questions') {
         if (method === 'GET') {
@@ -741,7 +862,10 @@ export function demoApi(): Plugin {
             order: existing?.order ?? quiz.length,
           };
           if (existing) quiz[quiz.indexOf(existing)] = question;
-          else quiz.push(question);
+          else {
+            quiz.push(question);
+            notifyNewLesson(getCourse(module.courseId), lesson);
+          }
           return reply(question, existing ? 200 : 201);
         }
         if (method === 'DELETE') {

@@ -14,6 +14,7 @@ import { CreateModuleDialog } from './_components/CreateModuleDialog';
 import { EditCourseModal } from './_components/EditCourseModal';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ThumbnailUpload } from '@/pages/courses/_components/ThumbnailUpload';
+import { AnnouncementsFeed } from '@/pages/course-detail/_components/AnnouncementsFeed';
 import { LessonResourceList } from '@/pages/lessons/_components/LessonResourceList';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -185,6 +186,7 @@ export function CourseEditorPage() {
           </div>
         ))}
       </section>
+      <AnnouncementsFeed key={course.id} courseId={course.id} isAuthor />
       <ModuleList modules={modules} onModulesChange={fetchData} />
 
       <CreateModuleDialog

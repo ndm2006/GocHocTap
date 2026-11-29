@@ -8,6 +8,7 @@ import { InstructorDashboardPage } from '@/pages/instructor';
 import { GuestRoute } from '@/components/GuestRoute';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { AuthProvider } from './providers/AuthProvider';
+import { DesktopPushProvider } from './providers/DesktopPushProvider';
 import { ThemeProvider } from 'next-themes';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
@@ -31,60 +32,68 @@ function App() {
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
         <TooltipProvider>
           <AuthProvider>
-            <Routes>
-              <Route element={<MainLayout />}>
-                <Route path={ROUTES.HOME} element={<Navigate to={ROUTES.COURSES} replace />} />
-                <Route path={ROUTES.COURSES} element={<CourseListPage />} />
-                <Route path={ROUTES.ABOUT} element={<AboutPage />} />
-                <Route path={ROUTES.TERMS} element={<TermsPage />} />
-                <Route path={ROUTES.PRIVACY} element={<PrivacyPage />} />
-                <Route path={ROUTES.COURSE_DETAIL(':id')} element={<CourseDetailPage />} />
-              </Route>
-              <Route element={<ProtectedRoute />}>
+            <DesktopPushProvider>
+              <Routes>
                 <Route element={<MainLayout />}>
-                  <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
-                  <Route path={ROUTES.CLASSROOM(':id')} element={<ClassroomPage />} />
-                  <Route path={ROUTES.LESSON(':courseId', ':lessonId')} element={<LessonPage />} />
-                  <Route path={ROUTES.TEST_TAKE(':testId')} element={<TestTakePage />} />
-                  <Route path={ROUTES.TEST_RESULT(':sessionId')} element={<TestResultPage />} />
+                  <Route path={ROUTES.HOME} element={<Navigate to={ROUTES.COURSES} replace />} />
+                  <Route path={ROUTES.COURSES} element={<CourseListPage />} />
+                  <Route path={ROUTES.ABOUT} element={<AboutPage />} />
+                  <Route path={ROUTES.TERMS} element={<TermsPage />} />
+                  <Route path={ROUTES.PRIVACY} element={<PrivacyPage />} />
+                  <Route path={ROUTES.COURSE_DETAIL(':id')} element={<CourseDetailPage />} />
                 </Route>
-              </Route>
-              <Route element={<ProtectedRoute requiredPermission={PERMISSION.ENROLL_COURSE} />}>
-                <Route element={<MainLayout />}>
-                  <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
+                <Route element={<ProtectedRoute />}>
+                  <Route element={<MainLayout />}>
+                    <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
+                    <Route path={ROUTES.CLASSROOM(':id')} element={<ClassroomPage />} />
+                    <Route
+                      path={ROUTES.LESSON(':courseId', ':lessonId')}
+                      element={<LessonPage />}
+                    />
+                    <Route path={ROUTES.TEST_TAKE(':testId')} element={<TestTakePage />} />
+                    <Route path={ROUTES.TEST_RESULT(':sessionId')} element={<TestResultPage />} />
+                  </Route>
                 </Route>
-              </Route>
-              <Route element={<ProtectedRoute requiredPermission={PERMISSION.ADMIN} />}>
-                <Route element={<MainLayout />}>
-                  <Route path={ROUTES.ADMIN_DASHBOARD} element={<AdminDashboardPage />} />
-                  <Route path={ROUTES.ADMIN_USERS} element={<AdminDashboardPage />} />
+                <Route element={<ProtectedRoute requiredPermission={PERMISSION.ENROLL_COURSE} />}>
+                  <Route element={<MainLayout />}>
+                    <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
+                  </Route>
                 </Route>
-              </Route>
-              <Route element={<GuestRoute />}>
-                <Route path={ROUTES.LOGIN} element={<LoginPage />} />
-              </Route>
-              <Route
-                element={<ProtectedRoute requiredPermission={PERMISSION.MANAGE_OWN_COURSES} />}
-              >
-                <Route element={<MainLayout />}>
-                  <Route
-                    path={ROUTES.INSTRUCTOR_LESSON_EDITOR(':lessonId')}
-                    element={<LessonEditorPage />}
-                  />
-                  <Route
-                    path={ROUTES.INSTRUCTOR_TEST_BUILDER(':lessonId')}
-                    element={<TestBuilderPage />}
-                  />
-                  <Route path={ROUTES.INSTRUCTOR_DASHBOARD} element={<InstructorDashboardPage />} />
-                  <Route
-                    path={ROUTES.INSTRUCTOR_COURSE_EDITOR(':id')}
-                    element={<CourseEditorPage />}
-                  />
+                <Route element={<ProtectedRoute requiredPermission={PERMISSION.ADMIN} />}>
+                  <Route element={<MainLayout />}>
+                    <Route path={ROUTES.ADMIN_DASHBOARD} element={<AdminDashboardPage />} />
+                    <Route path={ROUTES.ADMIN_USERS} element={<AdminDashboardPage />} />
+                  </Route>
                 </Route>
-              </Route>
-              <Route path="*" element={<Navigate to={ROUTES.COURSES} replace />} />
-            </Routes>
-            <Toaster position="bottom-right" richColors closeButton />
+                <Route element={<GuestRoute />}>
+                  <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+                </Route>
+                <Route
+                  element={<ProtectedRoute requiredPermission={PERMISSION.MANAGE_OWN_COURSES} />}
+                >
+                  <Route element={<MainLayout />}>
+                    <Route
+                      path={ROUTES.INSTRUCTOR_LESSON_EDITOR(':lessonId')}
+                      element={<LessonEditorPage />}
+                    />
+                    <Route
+                      path={ROUTES.INSTRUCTOR_TEST_BUILDER(':lessonId')}
+                      element={<TestBuilderPage />}
+                    />
+                    <Route
+                      path={ROUTES.INSTRUCTOR_DASHBOARD}
+                      element={<InstructorDashboardPage />}
+                    />
+                    <Route
+                      path={ROUTES.INSTRUCTOR_COURSE_EDITOR(':id')}
+                      element={<CourseEditorPage />}
+                    />
+                  </Route>
+                </Route>
+                <Route path="*" element={<Navigate to={ROUTES.COURSES} replace />} />
+              </Routes>
+              <Toaster position="bottom-right" richColors closeButton />
+            </DesktopPushProvider>
           </AuthProvider>
         </TooltipProvider>
       </ThemeProvider>

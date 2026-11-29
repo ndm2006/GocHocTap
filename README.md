@@ -100,9 +100,21 @@ Chạy `pnpm build`, chép nội dung `frontend/dist` vào `backend/src/main/res
 
 - **Tải và quản lý tệp (9).** Chủ khóa quản lý ảnh bìa và tài liệu. API kiểm tra quyền sở hữu khi ghi và kiểm tra ghi danh khi đọc tài liệu.
 
-## Hướng phát triển
+### Thông báo khóa học (10)
 
-10. Thông báo khóa học
+Chủ khóa đăng, sửa hoặc xóa thông báo trong **Bảng tin khóa học**. Học viên đã duyệt nhận tin mới và nhắc bài mới khi giảng viên lưu bài đọc/video có nội dung hoặc thêm câu hỏi đầu tiên cho quiz mới trên khóa đã xuất bản. Kết quả duyệt hoặc từ chối ghi danh chỉ gửi cho người đã yêu cầu. Các thông báo cá nhân xuất hiện ở chuông trên thanh điều hướng. Demo frontend chỉ mô phỏng thông báo trong ứng dụng.
+
+#### Bật Web Push
+
+1. Chạy `pnpm dlx web-push generate-vapid-keys` một lần. Chép khóa công khai vào `VAPID_PUBLIC_KEY`, khóa bí mật vào `VAPID_PRIVATE_KEY` trong `.env`. Điền `VAPID_SUBJECT=mailto:địa-chỉ-liên-hệ` bằng email hỗ trợ thực tế. Giữ khóa bí mật ngoài Git và giữ cùng cặp khóa qua các lần triển khai.
+2. Khởi động lại backend. Dùng trang qua HTTPS, hoặc dùng localhost khi phát triển. Safari trên iOS cần thêm ứng dụng vào Màn hình chính và mở từ biểu tượng đó.
+3. Sau khi đăng nhập, chọn **Cho phép** trong hộp thoại của Góc Học Tập rồi xác nhận với trình duyệt. Chọn **Để sau** để hoãn 7 ngày. Bật hoặc tắt từng thiết bị trong menu chuông hoặc **Hồ sơ cá nhân**. Khi đã chặn trong trình duyệt, dùng cài đặt quyền của trang để bật lại.
+4. Dùng hai tài khoản và hai phiên trình duyệt. Học viên bật thông báo, chuyển tab, giảng viên duyệt ghi danh. Bấm thông báo hệ thống để mở khóa. Tắt công tắc, lưu bài mới rồi kiểm tra chuông trong ứng dụng vẫn nhận tin. Bật lại và thử với một bài mới khác. Vị trí và khả năng hiển thị thông báo do trình duyệt và hệ điều hành điều khiển.
+5. Web Push dùng dịch vụ của trình duyệt. Nếu bỏ trống cấu hình VAPID, bảng tin và chuông trong ứng dụng vẫn hoạt động.
+
+Chủ khóa xem trạng thái, thời gian và chi tiết từng câu trong bảng điểm quiz. Bài nộp trước migration vẫn hiển thị điểm đã lưu. Chi tiết đáp án được lưu từ các lượt nộp mới.
+
+## Hướng phát triển
 11. Bình luận và thảo luận
 12. Ngân hàng câu hỏi và chế độ thi nâng cao
 

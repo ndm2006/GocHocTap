@@ -12,6 +12,7 @@ import { ROUTES } from '@/lib/routes';
 import type { AccessStatus, AccessStatusResponse, CourseDto } from '@/types';
 import { CourseCover } from '@/components/CourseCover';
 import { LessonResourceList } from '@/pages/lessons/_components/LessonResourceList';
+import { AnnouncementsFeed } from './_components/AnnouncementsFeed';
 import { ModuleSidebar } from './_components/ModuleSidebar';
 
 export function CourseDetailPage() {
@@ -147,6 +148,7 @@ export function CourseDetailPage() {
           <div className="mt-6">
             <LessonResourceList key={id} resourceUrl={`/api/courses/${id}/resources`} />
           </div>
+          <AnnouncementsFeed key={id} courseId={id} isAuthor={isAuthor} />
           <ModuleSidebar courseId={id} visible isAuthor={isAuthor} />
         </>
       )}

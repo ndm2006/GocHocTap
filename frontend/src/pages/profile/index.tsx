@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { DesktopPushToggle } from '@/components/DesktopPushToggle';
 import { RoleBadge } from '@/components/RoleBadge';
 import type { AxiosError } from 'axios';
 
@@ -144,6 +145,10 @@ export function ProfilePage() {
         </div>
 
         <div className="md:col-span-2 space-y-8">
+          <Card className="p-6">
+            <h3 className="text-lg font-medium">Cài đặt thông báo</h3>
+            <DesktopPushToggle />
+          </Card>
           <Card className="p-6 transition-all duration-300 hover:shadow-lg">
             <h3 className="text-lg font-medium mb-4">Thông tin cơ bản</h3>
             <div className="space-y-4">

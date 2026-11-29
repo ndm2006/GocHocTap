@@ -38,6 +38,7 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
     var teacher = signIn("teacher");
     var other = signIn("other");
     var student = signIn("student");
+    var unrelated = signIn("unrelated");
     var studentId = users.findByEmail("student@example.org").orElseThrow().getId();
     entityManager.flush();
     entityManager.clear();
@@ -138,6 +139,7 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
     mvc.perform(get(coursePath + "/access-status").with(student))
         .andExpect(jsonPath("$.status").value("requested"));
     mvc.perform(get(coursePath + "/modules").with(student)).andExpect(status().isForbidden());
+    mvc.perform(get(coursePath + "/announcements").with(student)).andExpect(status().isForbidden());
     mvc.perform(get(videoPath).with(student)).andExpect(status().isForbidden());
     mvc.perform(get(richPath).with(student)).andExpect(status().isForbidden());
     mvc.perform(post(decisionPath + "/approve").with(other).with(csrf()))
@@ -184,11 +186,69 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
         .andExpect(jsonPath("$.completedLessons").value(2))
         .andExpect(jsonPath("$.totalLessons").value(3));
 
+    String announcementPath = coursePath + "/announcements";
+    String bulletin = "{\"title\":\"Lịch học\",\"content\":\"<script>ignored()</script>Lịch mới\"}";
+    String announcement = create(announcementPath, teacher, bulletin);
+    mvc.perform(get(announcementPath + "/" + announcement).with(student))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").value("Lịch mới"));
+    updateContent(announcementPath + "/" + announcement, other, bulletin)
+        .andExpect(status().isForbidden());
+    updateContent(announcementPath + "/" + announcement, teacher, bulletin)
+        .andExpect(status().isOk());
+    mvc.perform(get(announcementPath).with(unrelated)).andExpect(status().isForbidden());
+    String newLesson = create(lessons, teacher, "{\"title\":\"Bài mới\",\"type\":\"blog\"}");
+    String newContent = "/api/lessons/" + newLesson + "/blog";
+    updateContent(newContent, teacher, "{\"content\":\"Nội dung đầu tiên\"}")
+        .andExpect(status().isNoContent());
+    updateContent(newContent, teacher, "{\"content\":\"Nội dung đã sửa\"}")
+        .andExpect(status().isNoContent());
+    mvc.perform(get("/api/notifications").with(unrelated))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.unread").value(0));
+    mvc.perform(get("/api/notifications")).andExpect(status().isUnauthorized());
+    var inbox =
+        mvc.perform(get("/api/notifications").with(student))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.unread").value(4))
+            .andExpect(jsonPath("$.items[0].kind").value("LESSON"))
+            .andExpect(jsonPath("$.items[0].lessonId").value(newLesson))
+            .andExpect(jsonPath("$.items[1].kind").value("ANNOUNCEMENT"))
+            .andExpect(jsonPath("$.items[2].kind").value("APPROVED"))
+            .andExpect(jsonPath("$.items[3].kind").value("REJECTED"))
+            .andReturn()
+            .getResponse();
+    String notificationId = mapper.readTree(inbox.getContentAsString()).at("/items/0/id").asText();
+    mvc.perform(
+            patch("/api/notifications/" + notificationId + "/read").with(unrelated).with(csrf()))
+        .andExpect(status().isNoContent());
+    mvc.perform(get("/api/notifications").with(student)).andExpect(jsonPath("$.unread").value(4));
+    mvc.perform(patch("/api/notifications/" + notificationId + "/read").with(student).with(csrf()))
+        .andExpect(status().isNoContent());
+    mvc.perform(get("/api/notifications").with(student)).andExpect(jsonPath("$.unread").value(3));
+    mvc.perform(delete(announcementPath + "/" + announcement).with(teacher).with(csrf()))
+        .andExpect(status().isNoContent());
+    entityManager.flush();
+    mvc.perform(get("/api/notifications").with(student)).andExpect(jsonPath("$.unread").value(2));
+    mvc.perform(patch("/api/notifications/read").with(student).with(csrf()))
+        .andExpect(status().isNoContent());
+    mvc.perform(get("/api/notifications").with(student)).andExpect(jsonPath("$.unread").value(0));
+    mvc.perform(get("/api/push/settings").with(student))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.publicKey").value(org.hamcrest.Matchers.nullValue()));
+    mvc.perform(post("/api/push/defer").with(student).with(csrf()))
+        .andExpect(status().isNoContent());
+    mvc.perform(get("/api/push/settings").with(student))
+        .andExpect(jsonPath("$.promptAfter").isString());
+
     mvc.perform(get(quizPath + "/questions").with(student))
         .andExpect(jsonPath("$[0].correctChoice").doesNotHaveJsonPath())
         .andExpect(jsonPath("$[0].choices[1]").value("201"));
     String session = create(quizPath + "/sessions", student, null);
     String sessionPath = "/api/sessions/" + session;
+    mvc.perform(get(quizPath + "/sessions").with(teacher))
+        .andExpect(jsonPath("$[0].isDone").value(false));
+    mvc.perform(get(sessionPath + "/submission").with(teacher)).andExpect(status().isNotFound());
     mvc.perform(
             post(sessionPath + "/submit")
                 .with(student)
@@ -216,6 +276,18 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
     mvc.perform(post(quizPath + "/sessions").with(student).with(csrf()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(session));
+    entityManager.flush();
+    entityManager.clear();
+    mvc.perform(get(sessionPath + "/submission").with(teacher))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.result.score").value(100))
+        .andExpect(jsonPath("$.questionResults[0].statement").value("Mã nào biểu thị đã tạo?"))
+        .andExpect(jsonPath("$.questionResults[0].selectedChoice").value(1))
+        .andExpect(jsonPath("$.questionResults[0].correctChoice").value(1));
+    mvc.perform(get(sessionPath + "/submission").with(other)).andExpect(status().isForbidden());
+    mvc.perform(get(sessionPath + "/submission").with(student)).andExpect(status().isForbidden());
+    mvc.perform(get(sessionPath + "/result").with(student))
+        .andExpect(jsonPath("$.questionResults").doesNotHaveJsonPath());
     assertThat(sessions.findByUserIdAndTestId(studentId, Long.valueOf(quiz))).isPresent();
     mvc.perform(get(quizPath + "/sessions").with(other)).andExpect(status().isForbidden());
     mvc.perform(get(quizPath + "/sessions").with(teacher))

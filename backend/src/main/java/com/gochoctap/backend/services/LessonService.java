@@ -5,6 +5,7 @@ import com.gochoctap.backend.dtos.*;
 import com.gochoctap.backend.entities.*;
 import com.gochoctap.backend.repositories.*;
 import java.util.List;
+import org.jsoup.Jsoup;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ public class LessonService {
   private final LessonTestRepository testRepo;
 
   private final LessonCompletionRepository completionRepo;
+  private final NotificationService notificationService;
 
   public LessonService(
       LessonRepository lessonRepo,
@@ -33,7 +35,8 @@ public class LessonService {
       LessonBlogRepository blogRepo,
       LessonVideoRepository videoRepo,
       LessonTestRepository testRepo,
-      LessonCompletionRepository completionRepo) {
+      LessonCompletionRepository completionRepo,
+      NotificationService notificationService) {
     this.lessonRepo = lessonRepo;
     this.moduleRepo = moduleRepo;
     this.courseRepo = courseRepo;
@@ -42,6 +45,7 @@ public class LessonService {
     this.videoRepo = videoRepo;
     this.testRepo = testRepo;
     this.completionRepo = completionRepo;
+    this.notificationService = notificationService;
   }
 
   @Transactional
@@ -211,6 +215,18 @@ public class LessonService {
     blog.setRichText(req.richText());
     blog.setContent(req.richText() ? HtmlSanitizer.sanitize(req.content()) : req.content());
     blogRepo.save(blog);
+    if (hasLessonContent(blog.getContent(), req.richText())) {
+      notificationService.newLesson(course.getId(), id, lesson.getTitle());
+    }
+  }
+
+  private boolean hasLessonContent(String content, boolean richText) {
+    if (!richText) return !content.isBlank();
+    var document = Jsoup.parseBodyFragment(content);
+    return !document.text().isBlank()
+        || document.selectFirst(
+                "iframe, [data-content-type=mathBlock], [data-content-type=mathInline]")
+            != null;
   }
 
   @Transactional
@@ -238,6 +254,7 @@ public class LessonService {
     video.setProvider(req.provider());
     video.setProviderValue(providerValue);
     videoRepo.save(video);
+    notificationService.newLesson(course.getId(), id, lesson.getTitle());
   }
 
   @Transactional

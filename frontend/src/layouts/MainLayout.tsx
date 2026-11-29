@@ -1,3 +1,4 @@
+import { NotificationMenu } from '@/components/NotificationMenu';
 import { Outlet, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
@@ -96,7 +97,10 @@ export function MainLayout() {
           <div className="flex items-center gap-4">
             <ThemeToggle />
             {auth && auth.isAuthenticated ? (
-              <UserButtonDropdown user={auth.user} logout={auth.logout} />
+              <>
+                <NotificationMenu key={auth.user.id} />
+                <UserButtonDropdown user={auth.user} logout={auth.logout} />
+              </>
             ) : (
               <Button asChild className="rounded-full px-6">
                 <Link to={ROUTES.LOGIN}>Bắt đầu ngay</Link>

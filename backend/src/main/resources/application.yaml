@@ -46,5 +46,9 @@ app:
   upload-dir: ${UPLOAD_DIR:./uploads}
   admin-emails: ${ADMIN_EMAILS:}
   teacher-emails: ${TEACHER_EMAILS:}
+  push:
+    public-key: ${VAPID_PUBLIC_KEY:}
+    private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:}
   frontend:
     oauth2-redirect-uri: http://localhost:${FRONTEND_PORT:5173}/login

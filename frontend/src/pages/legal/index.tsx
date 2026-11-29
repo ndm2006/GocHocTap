@@ -57,9 +57,18 @@ export function PrivacyPage() {
         <h2>Thông tin được lưu và sử dụng</h2>
         <p>
           Hệ thống lưu thông tin tài khoản, vai trò, ghi danh, tiến độ và kết quả kiểm tra để vận
-          hành các chức năng học tập. Giảng viên có thể xem ghi danh và điểm trong khóa mình phụ
-          trách. Quản trị viên có thể xem hồ sơ cần thiết để quản lý tài khoản và vai trò. Cookie
-          phiên giúp duy trì trạng thái đăng nhập.
+          hành các chức năng học tập. Giảng viên có thể xem ghi danh, điểm và câu trả lời đã nộp
+          trong khóa mình phụ trách. Quản trị viên có thể xem hồ sơ cần thiết để quản lý tài khoản
+          và vai trò. Cookie phiên giúp duy trì trạng thái đăng nhập.
+        </p>
+      </section>
+      <section>
+        <h2>Thông báo máy tính</h2>
+        <p>
+          Khi bạn bật thông báo máy tính, hệ thống lưu địa chỉ đăng ký do trình duyệt cấp, khóa mã
+          hóa, thông tin trình duyệt và thời điểm đăng ký. Dịch vụ đẩy của trình duyệt chuyển thông
+          báo đã mã hóa tới thiết bị. Bạn có thể xóa đăng ký của thiết bị trong menu chuông hoặc hồ
+          sơ. Thông báo trong ứng dụng vẫn có thể đọc khi bạn đăng nhập.
         </p>
       </section>
       <section>

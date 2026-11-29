@@ -2,6 +2,7 @@ import type { AuthContextType } from '@/contexts/AuthContext';
 import AuthContext from '@/contexts/AuthContext';
 import { CurrentUser, type CurrentUserResponse } from '@/types';
 import { api } from '@/lib/api';
+import { disconnectPushOnLogout, preference, savePreference } from '@/lib/desktop-push';
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -43,7 +44,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             user,
             refreshUser,
             logout: async () => {
+              const push = preference(user.id);
+              await disconnectPushOnLogout(user.id).catch(() => {});
               await api.post('/api/logout');
+              if (push.off || push.retryAfter) {
+                savePreference(user.id, { off: push.off, retryAfter: push.retryAfter });
+              }
               setAuthValue(unauthenticatedAuthValue);
               navigate('/');
             },

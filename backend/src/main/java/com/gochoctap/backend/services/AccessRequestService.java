@@ -24,16 +24,19 @@ public class AccessRequestService {
   private final EnrollmentRepository enrollmentRepo;
   private final CourseRepository courseRepo;
   private final UserRepository userRepo;
+  private final NotificationService notificationService;
 
   public AccessRequestService(
       CourseAccessRequestRepository accessRequestRepo,
       EnrollmentRepository enrollmentRepo,
       CourseRepository courseRepo,
-      UserRepository userRepo) {
+      UserRepository userRepo,
+      NotificationService notificationService) {
     this.accessRequestRepo = accessRequestRepo;
     this.enrollmentRepo = enrollmentRepo;
     this.courseRepo = courseRepo;
     this.userRepo = userRepo;
+    this.notificationService = notificationService;
   }
 
   @Transactional
@@ -88,6 +91,7 @@ public class AccessRequestService {
     }
 
     accessRequestRepo.delete(req);
+    notificationService.enrollmentDecision(courseId, userId, true);
   }
 
   @Transactional
@@ -102,6 +106,7 @@ public class AccessRequestService {
                     new ResponseStatusException(HttpStatus.NOT_FOUND, "Access request not found"));
 
     req.setRejected(true);
+    notificationService.enrollmentDecision(courseId, userId, false);
   }
 
   @Transactional(readOnly = true)

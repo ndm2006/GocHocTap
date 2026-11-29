@@ -20,14 +20,17 @@ public class QuestionService {
   private final TestQuestionRepository testQuestionRepo;
   private final LessonTestRepository lessonTestRepo;
   private final EnrollmentRepository enrollmentRepo;
+  private final NotificationService notificationService;
 
   public QuestionService(
       TestQuestionRepository testQuestionRepo,
       LessonTestRepository lessonTestRepo,
-      EnrollmentRepository enrollmentRepo) {
+      EnrollmentRepository enrollmentRepo,
+      NotificationService notificationService) {
     this.testQuestionRepo = testQuestionRepo;
     this.lessonTestRepo = lessonTestRepo;
     this.enrollmentRepo = enrollmentRepo;
+    this.notificationService = notificationService;
   }
 
   @Transactional(readOnly = true)
@@ -64,7 +67,10 @@ public class QuestionService {
             req.choices(),
             req.correctChoice(),
             testQuestionRepo.findNextOrder(testId));
-    return TestQuestionResponse.fromInstructor(testQuestionRepo.save(question));
+    var saved = testQuestionRepo.save(question);
+    notificationService.newLesson(
+        test.getCourse().getId(), test.getLesson().getId(), test.getLesson().getTitle());
+    return TestQuestionResponse.fromInstructor(saved);
   }
 
   @Transactional
