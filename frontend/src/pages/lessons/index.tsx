@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/ErrorState';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CourseDto, LessonDetailDto, ModuleDto, MyTestSessionDto } from '@/types';
 import { BlogLessonViewer } from './_components/BlogLessonViewer';
+import { LessonResourceList } from './_components/LessonResourceList';
 import { VideoLessonViewer } from './_components/VideoLessonViewer';
 
 export function LessonPage() {
@@ -155,6 +156,9 @@ export function LessonPage() {
           </Button>
         </div>
       )}
+      <div className="mt-6">
+        <LessonResourceList key={lesson.id} resourceUrl={`/api/lessons/${lesson.id}/resources`} />
+      </div>
       {(previous || next) && (
         <nav aria-label="Chuyển bài" className="mt-8 grid gap-3 border-t pt-4 sm:grid-cols-2">
           {previous && (

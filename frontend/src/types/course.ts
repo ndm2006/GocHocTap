@@ -9,6 +9,7 @@ export interface CourseDto {
   id: string;
   title: string;
   description: string;
+  thumbnailUrl?: string | null;
   chapterNumber?: number | null;
   shortTitle?: string | null;
   sourceUrl?: string | null;

@@ -45,7 +45,11 @@ public class SecurityConfig {
                                 && !req.getRequestURI().startsWith(req.getContextPath() + "/api"))
                     .permitAll()
                     .requestMatchers(
-                        HttpMethod.GET, "/api/users/me", "/api/courses", "/api/courses/{id}")
+                        HttpMethod.GET,
+                        "/api/users/me",
+                        "/api/courses",
+                        "/api/courses/{id}",
+                        "/api/courses/{id}/thumbnail")
                     .permitAll()
                     .anyRequest()
                     .authenticated())

@@ -6,6 +6,7 @@ import java.time.ZonedDateTime;
 public record CourseResponse(
     Long id,
     String title,
+    String thumbnailUrl,
     String description,
     Integer chapterNumber,
     String shortTitle,
@@ -21,6 +22,7 @@ public record CourseResponse(
     return new CourseResponse(
         course.getId(),
         course.getTitle(),
+        course.getThumbnailUrl(),
         course.getDescription(),
         course.getChapterNumber(),
         course.getShortTitle(),

@@ -3,3 +3,5 @@
 .agents
 .vscode
 .codegraph
+/uploads/
+/backend/uploads/

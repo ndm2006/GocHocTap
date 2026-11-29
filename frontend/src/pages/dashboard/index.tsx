@@ -151,7 +151,7 @@ export const Dashboard = () => {
               key={course.id}
               className="flex flex-col h-full overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-1"
             >
-              <CourseCover chapterNumber={course.chapterNumber} shortTitle={course.shortTitle} />
+              <CourseCover course={course} />
               <CardContent className="p-5 flex-1 flex flex-col">
                 <h3 className="font-semibold text-lg line-clamp-2 mb-2 flex-1 text-foreground">
                   {course.title}

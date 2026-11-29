@@ -10,6 +10,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { ROUTES } from '@/lib/routes';
 import type { AccessStatus, AccessStatusResponse, CourseDto } from '@/types';
+import { CourseCover } from '@/components/CourseCover';
+import { LessonResourceList } from '@/pages/lessons/_components/LessonResourceList';
 import { ModuleSidebar } from './_components/ModuleSidebar';
 
 export function CourseDetailPage() {
@@ -85,6 +87,9 @@ export function CourseDetailPage() {
         Danh mục khóa học
       </Link>
       <SectionHeader title={course.title} description={course.description} />
+      <div className="mb-4 max-w-sm overflow-hidden rounded-xl border">
+        <CourseCover course={course} />
+      </div>
       <p className="mb-4 text-sm text-muted-foreground">Giảng viên {course.author.displayName}</p>
       {course.sourceUrl && (
         <section className="mb-6 max-w-3xl space-y-3 rounded-lg border bg-card p-4 sm:p-6">
@@ -137,7 +142,14 @@ export function CourseDetailPage() {
           {accessStatus === 'rejected' ? 'Gửi lại yêu cầu' : 'Gửi yêu cầu ghi danh'}
         </Button>
       )}
-      {(canLearn || isAuthor) && <ModuleSidebar courseId={id} visible isAuthor={isAuthor} />}
+      {(canLearn || isAuthor) && (
+        <>
+          <div className="mt-6">
+            <LessonResourceList key={id} resourceUrl={`/api/courses/${id}/resources`} />
+          </div>
+          <ModuleSidebar courseId={id} visible isAuthor={isAuthor} />
+        </>
+      )}
     </PageShell>
   );
 }

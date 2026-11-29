@@ -13,6 +13,7 @@ import {
   Smartphone,
   Sparkles,
 } from 'lucide-react';
+import { useState } from 'react';
 import type { CourseDto } from '@/types';
 
 const styles = [
@@ -31,14 +32,34 @@ const styles = [
 ] as const;
 
 export function CourseCover({
-  chapterNumber,
-  shortTitle,
-}: Pick<CourseDto, 'chapterNumber' | 'shortTitle'>) {
+  course: { chapterNumber, shortTitle, thumbnailUrl },
+}: {
+  course: Pick<CourseDto, 'chapterNumber' | 'shortTitle' | 'thumbnailUrl'>;
+}) {
+  const [failedUrl, setFailedUrl] = useState<string>();
+  if (thumbnailUrl && thumbnailUrl !== failedUrl) {
+    return (
+      <img
+        src={thumbnailUrl}
+        alt="Ảnh bìa khóa học"
+        onError={() => setFailedUrl(thumbnailUrl)}
+        className="aspect-video w-full object-cover"
+      />
+    );
+  }
   const style = chapterNumber ? styles[chapterNumber - 1] : undefined;
   if (!style || !shortTitle) {
     return (
-      <div className="grid aspect-video place-items-center bg-muted text-muted-foreground">
-        <BookOpen aria-hidden="true" size={32} />
+      <div className="relative grid aspect-video place-items-center overflow-hidden bg-[#173c68] text-[#b7e8ff]">
+        <div
+          aria-hidden="true"
+          className="absolute size-2/3 rounded-full border border-current opacity-20"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute size-5/6 rounded-full border border-current opacity-15"
+        />
+        <BookOpen aria-hidden="true" className="relative size-1/4" strokeWidth={1.4} />
       </div>
     );
   }

@@ -18,6 +18,8 @@ Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 5. Quiz và lưu kết quả
 6. Tiến độ học
 7. Quản trị và hồ sơ nâng cao
+8. Soạn nội dung nâng cao
+9. Tải và quản lý tệp
 
 ## Kiểm tra nghiệm thu
 
@@ -30,12 +32,11 @@ Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 | 5 | Quiz cuối khóa cho một lượt nộp, mỗi câu cùng điểm. API đề học viên không gửi đáp án. Điểm không đổi khi nộp lại hoặc sửa câu hỏi sau đó. |
 | 6 | Tải lại **Khóa của tôi** hiển thị đúng số bài đã hoàn thành, tổng số bài và điểm quiz nếu đã nộp. |
 | 7 | Admin đổi vai trò và lần đăng nhập Google tiếp theo giữ vai trò mới. Học viên gọi API quản trị nhận 403. Người dùng chỉnh được hồ sơ của mình. |
-
 | 8 | Bài viết hỗ trợ định dạng, công thức và khối mã. Bài video nhúng YouTube/Vimeo. API lọc HTML và giữ quyền truy cập khóa học. |
 
-## Hướng phát triển
+| 9 | Chủ khóa tải, thay và gỡ ảnh bìa. Học viên chưa duyệt tải tài liệu nhận 403, sau khi duyệt tải được. Giảng viên khác không gỡ được tệp. Tệp sai định dạng hoặc quá cỡ bị từ chối. |
 
-9. Tải và quản lý tệp
+## Hướng phát triển
 10. Thông báo khóa học
 11. Bình luận và thảo luận
 12. Ngân hàng câu hỏi và chế độ thi nâng cao

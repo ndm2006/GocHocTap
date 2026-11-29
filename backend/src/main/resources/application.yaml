@@ -11,6 +11,11 @@ spring:
   application:
     name: backend
 
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 51MB
+
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${POSTGRES_PORT:5432}/gochoctap
     username: ${POSTGRES_USER}
@@ -38,6 +43,7 @@ spring:
 
 
 app:
+  upload-dir: ${UPLOAD_DIR:./uploads}
   admin-emails: ${ADMIN_EMAILS:}
   teacher-emails: ${TEACHER_EMAILS:}
   frontend:

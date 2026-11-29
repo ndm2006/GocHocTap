@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { BlogLessonForm } from './_components/BlogLessonForm';
 import { VideoLessonForm } from './_components/VideoLessonForm';
 import { extractEmbed } from '@/lib/lesson-video';
+import { LessonResourceList } from '@/pages/lessons/_components/LessonResourceList';
 import { Input } from '@/components/ui/input';
 
 export function LessonEditorPage() {
@@ -170,6 +171,11 @@ export function LessonEditorPage() {
             </Button>
           )}
         </div>
+        <LessonResourceList
+          key={lesson.id}
+          resourceUrl={`/api/lessons/${lesson.id}/resources`}
+          editable
+        />
       </div>
     </PageShell>
   );

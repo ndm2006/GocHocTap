@@ -25,6 +25,8 @@ public interface CourseRepository
   @Query("select c from Course c where c.id = :id")
   Optional<Course> findForUpdate(Long id);
 
+  boolean existsByThumbnailFileId(Long thumbnailFileId);
+
   boolean existsByIdAndIsPublishedTrue(Long id);
 
   boolean existsByIdAndAuthorId(Long id, Long authorId);

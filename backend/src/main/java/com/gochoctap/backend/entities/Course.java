@@ -4,9 +4,11 @@ import jakarta.persistence.*;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.Generated;
 
 @Entity
+@DynamicUpdate
 @Table(name = "courses")
 public class Course {
 
@@ -30,6 +32,23 @@ public class Course {
 
   @Column(name = "learning_objectives")
   private String learningObjectives;
+
+  @Column(name = "thumbnail_file_id")
+  private Long thumbnailFileId;
+
+  public Long getThumbnailFileId() {
+    return thumbnailFileId;
+  }
+
+  public void setThumbnailFileId(Long thumbnailFileId) {
+    this.thumbnailFileId = thumbnailFileId;
+  }
+
+  public String getThumbnailUrl() {
+    return thumbnailFileId == null
+        ? null
+        : "/api/courses/" + id + "/thumbnail?v=" + thumbnailFileId;
+  }
 
   @Column(name = "is_published", nullable = false)
   private boolean isPublished;

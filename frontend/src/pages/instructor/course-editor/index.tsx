@@ -13,6 +13,8 @@ import { ModuleList } from './_components/ModuleList';
 import { CreateModuleDialog } from './_components/CreateModuleDialog';
 import { EditCourseModal } from './_components/EditCourseModal';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ThumbnailUpload } from '@/pages/courses/_components/ThumbnailUpload';
+import { LessonResourceList } from '@/pages/lessons/_components/LessonResourceList';
 import { useAuth } from '@/contexts/AuthContext';
 
 export function CourseEditorPage() {
@@ -144,6 +146,21 @@ export function CourseEditorPage() {
               </Button>
             </div>
           }
+        />
+      </div>
+
+      <div className="space-y-4">
+        <ThumbnailUpload
+          key={'cover-' + course.id}
+          course={course}
+          onChange={(thumbnailUrl) =>
+            setCourse((previous) => previous && { ...previous, thumbnailUrl })
+          }
+        />
+        <LessonResourceList
+          key={course.id}
+          resourceUrl={`/api/courses/${course.id}/resources`}
+          editable
         />
       </div>
 

@@ -6,7 +6,8 @@
 FROM eclipse-temurin:21-jre-alpine
 
 # Create a non-root user for security (Prevents container breakout attacks)
-RUN addgroup -S spring && adduser -S spring -G spring
+RUN addgroup -S spring && adduser -S spring -G spring \
+    && mkdir -p /app/uploads && chown spring:spring /app/uploads
 
 # Set the working directory
 WORKDIR /app

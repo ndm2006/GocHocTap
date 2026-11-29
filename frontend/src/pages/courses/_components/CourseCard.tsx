@@ -10,7 +10,7 @@ export function CourseCard({ course }: { course: CourseDto }) {
   return (
     <Link to={ROUTES.COURSE_DETAIL(course.id)} className="group block h-full">
       <Card className="h-full overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-1">
-        <CourseCover chapterNumber={course.chapterNumber} shortTitle={course.shortTitle} />
+        <CourseCover course={course} />
 
         <CardContent className="p-4">
           <Badge variant="secondary" className="mb-2">

@@ -41,11 +41,15 @@ services:
       - ADMIN_EMAILS=${ADMIN_EMAILS:-}
       - TEACHER_EMAILS=${TEACHER_EMAILS:-}
       - FRONTEND_PORT=${FRONTEND_PORT:-5173}
+      - UPLOAD_DIR=/app/uploads
+    volumes:
+      - uploads:/app/uploads
     networks:
       - gochoctap-network
 
 volumes:
   pgdata:
+  uploads:
 
 networks:
   gochoctap-network:

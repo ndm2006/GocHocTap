@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import type { AccessStatus, CourseDto, LessonDetailDto, ModuleDto } from './src/types/course';
+import type { FileDto } from './src/types/file';
 import type { TestQuestionDto } from './src/types/question';
 import type { PageResponse } from './src/types/api';
 
@@ -62,6 +63,61 @@ async function readBody<T>(request: IncomingMessage): Promise<T> {
   } catch {
     throw new DemoError(400);
   }
+}
+
+interface DemoFile {
+  metadata: FileDto;
+  bytes: Buffer;
+}
+
+async function readUpload(request: IncomingMessage, thumbnail: boolean): Promise<DemoFile> {
+  const contentType = request.headers['content-type'];
+  check(contentType?.startsWith('multipart/form-data;'), 415);
+  const maxBytes = (thumbnail ? 5 : 50) * 1024 * 1024;
+  const chunks: Buffer[] = [];
+  let length = 0;
+  for await (const chunk of request) {
+    length += chunk.length;
+    if (length <= maxBytes + 64 * 1024) chunks.push(chunk);
+  }
+  check(length <= maxBytes + 64 * 1024, 413);
+  const body = await new Response(new Uint8Array(Buffer.concat(chunks)), {
+    headers: { 'Content-Type': contentType as string },
+  })
+    .formData()
+    .catch(() => {
+      throw new DemoError(400);
+    });
+  const file = body.get('file');
+  check(file && typeof file !== 'string' && file.size, 400);
+  check(file.size <= maxBytes, 413);
+  const ext = file.name.split('.').at(-1)?.toLowerCase();
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const start = bytes.toString('ascii', 0, 12);
+  const signatures: Record<string, [string, boolean]> = {
+    png: ['image/png', bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))],
+    jpg: ['image/jpeg', bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'))],
+    jpeg: ['image/jpeg', bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'))],
+    gif: ['image/gif', /^(GIF87a|GIF89a)/.test(start)],
+    webp: ['image/webp', /^RIFF....WEBP/s.test(start)],
+    pdf: ['application/pdf', start.startsWith('%PDF-')],
+    zip: ['application/zip', start.startsWith('PK')],
+    txt: ['text/plain', !bytes.includes(0)],
+  };
+  const spec = ext && Object.hasOwn(signatures, ext) ? signatures[ext] : undefined;
+  check(spec?.[1] && (!thumbnail || spec[0].startsWith('image/')), 415);
+  const id = randomUUID();
+  return {
+    bytes,
+    metadata: {
+      id,
+      filename: file.name,
+      originalName: file.name,
+      url: '/api/files/serve/' + id,
+      mimeType: spec[0],
+      sizeBytes: String(file.size),
+    },
+  };
 }
 
 function page<T>(items: T[], params: URLSearchParams): PageResponse<T> {
@@ -223,6 +279,12 @@ export function demoApi(): Plugin {
       })
       .reverse();
 
+  const uploads = new Map<string, DemoFile>();
+  const thumbnails = new Map<string, DemoFile>();
+  const attachments = new Map<string, { course: CourseDto; ids: Set<string> }>();
+
+  const linked = (fileId: string) => [...attachments.values()].some(({ ids }) => ids.has(fileId));
+
   async function handle(request: IncomingMessage, response: ServerResponse, url: URL) {
     const [, , resource, id, action, key, operation] = url.pathname.split('/');
     const method = request.method;
@@ -250,6 +312,22 @@ export function demoApi(): Plugin {
     const requireCourseAccess = (course: CourseDto) => {
       requireUser();
       check(isTeacher || (course.isPublished && enrollment.get(course.id) === 'enrolled'), 403);
+    };
+
+    const sendFile = ({ metadata, bytes }: DemoFile, inline: boolean) => {
+      const filename = encodeURIComponent(metadata.originalName).replace(
+        /['()*]/g,
+        (char) => '%' + char.charCodeAt(0).toString(16).toUpperCase(),
+      );
+      response.writeHead(200, {
+        'Content-Type': metadata.mimeType,
+        'Content-Length': bytes.length,
+        'Content-Disposition':
+          (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + filename,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+      });
+      response.end(bytes);
     };
 
     if (resource === 'demo-login' && method === 'POST') {
@@ -299,6 +377,59 @@ export function demoApi(): Plugin {
       return reply(null);
     }
 
+    if (resource === 'files') {
+      requireUser();
+      if (id === 'upload' && method === 'POST') {
+        requireTeacher();
+        const file = await readUpload(request, false);
+        uploads.set(file.metadata.id, file);
+        return reply(file.metadata, 201);
+      }
+      if (id === 'serve' && method === 'GET') {
+        const file = uploads.get(action);
+        check(file, 404);
+        check(
+          isTeacher ||
+            [...attachments.values()].some(
+              ({ course, ids }) =>
+                ids.has(action) && course.isPublished && enrollment.get(course.id) === 'enrolled',
+            ),
+          403,
+        );
+        return sendFile(file, false);
+      }
+      if (method === 'DELETE') {
+        requireTeacher();
+        check(uploads.has(id), 404);
+        check(!linked(id), 409);
+        uploads.delete(id);
+        return reply(null);
+      }
+    }
+
+    if ((resource === 'courses' || resource === 'lessons') && action === 'resources') {
+      const course = getCourse(resource === 'courses' ? id : getLesson(id).module.courseId);
+      const resourceKey = resource + '/' + id;
+      const ids = attachments.get(resourceKey)?.ids ?? new Set<string>();
+      if (method === 'GET') {
+        requireCourseAccess(course);
+        return reply([...ids].map((fileId) => uploads.get(fileId)?.metadata));
+      }
+      requireTeacher();
+      if (method === 'POST') {
+        const { fileId } = await readBody<{ fileId: string }>(request);
+        check(uploads.has(fileId), 404);
+        ids.add(fileId);
+        attachments.set(resourceKey, { course, ids });
+        return reply(null);
+      }
+      if (method === 'DELETE') {
+        check(ids.delete(key), 404);
+        if (!linked(key)) uploads.delete(key);
+        return reply(null);
+      }
+    }
+
     if (resource === 'courses') {
       if (!id && method === 'GET') {
         const own = url.searchParams.get('own') === 'true';
@@ -334,6 +465,25 @@ export function demoApi(): Plugin {
         return reply(course, 201);
       }
       const course = getCourse(id);
+      if (action === 'thumbnail') {
+        if (method === 'GET') {
+          const file = thumbnails.get(id);
+          check(file && (course.isPublished || isTeacher), 404);
+          return sendFile(file, true);
+        }
+        requireTeacher();
+        if (method === 'PUT') {
+          const file = await readUpload(request, true);
+          thumbnails.set(id, file);
+          course.thumbnailUrl = '/api/courses/' + id + '/thumbnail?v=' + file.metadata.id;
+          return reply({ thumbnailUrl: course.thumbnailUrl });
+        }
+        if (method === 'DELETE') {
+          thumbnails.delete(id);
+          course.thumbnailUrl = null;
+          return reply(null);
+        }
+      }
       const chapters = modules.filter((module) => module.courseId === id);
       if (!action && method === 'GET') {
         check(course.isPublished || isTeacher, 404);

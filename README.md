@@ -63,6 +63,7 @@ Compose dùng volume riêng cho `gochoctap-dev` và `gochoctap-prod`. Dùng data
 | Tạo và xuất bản khóa, yêu cầu và duyệt ghi danh | Thử thao tác với các tài khoản mẫu | Backend kiểm tra vai trò, quyền sở hữu và lưu trạng thái cho từng tài khoản |
 | Đánh dấu đã học, nộp quiz và xem bảng điểm | Thử với dữ liệu trong bộ nhớ | Backend chấm và lưu vào PostgreSQL, dữ liệu còn sau khi khởi động lại ứng dụng |
 | Sửa hồ sơ và phân quyền | Sửa tên trên tài khoản mẫu | Lưu hồ sơ và đổi vai trò từ **Quản lý người dùng** |
+| Tải bìa và đính kèm tài liệu | Thử với tệp trong bộ nhớ, xóa khi dừng frontend mẫu | Lưu tệp trong `UPLOAD_DIR`, lưu quyền truy cập trong PostgreSQL |
 | Kiểm tra API và Flyway | Dùng API mô phỏng | Kiểm tra API Spring Boot, migration và ràng buộc PostgreSQL |
 
 ### Dữ liệu mẫu
@@ -70,6 +71,13 @@ Compose dùng volume riêng cho `gochoctap-dev` và `gochoctap-prod`. Dùng data
 Flyway cập nhật 12 khóa theo chương 1–12 của [giáo trình Kỹ thuật phần mềm ứng dụng](https://fossbk-spec.github.io/ktpmud-book/syllabus), do LivingBook (fossbk-spec) công bố. Chương 0 là phần dẫn nhập. Bản công khai ghi bản quyền © 2026. Góc Học Tập dùng bài giảng diễn giải, ví dụ tự biên soạn và liên kết trực tiếp tới từng phần của bản gốc.
 
 Mỗi khóa có mục tiêu, phần lý thuyết, tình huống, thực hành, câu hỏi tự kiểm tra và tài liệu đọc thêm. Bản gốc chứa thêm sơ đồ, mã và bài tập chi tiết. Migration giữ nguyên ID của các bài ôn tập và quiz đã có để bảo toàn tiến độ và điểm. Các khóa thuộc email đầu tiên trong `TEACHER_EMAILS` khi khởi tạo DB mới.
+
+### Ảnh bìa và tài liệu
+
+- Trong **Quản lý khóa học**, giảng viên tải hoặc thay ảnh bìa cho cả khóa. Dùng **Dùng bìa mặc định** để gỡ ảnh đã tải. Khóa mới có chung một mẫu bìa. Các khóa giáo trình có mẫu theo chương. Ảnh bìa của khóa đã xuất bản hiển thị trong danh mục công khai.
+- Giảng viên thêm hoặc gỡ tệp ở mục **Tài liệu đính kèm** trong trang quản lý khóa hoặc trang chỉnh sửa bài học. Người học chỉ tải được tệp qua API sau khi ghi danh được duyệt và khóa đang xuất bản.
+- Ảnh bìa nhận PNG, JPEG, WebP và GIF tối đa 5 MB. Tài liệu nhận thêm PDF, TXT và ZIP tối đa 50 MB. Backend dùng Apache Tika để đối chiếu nội dung với đuôi tệp.
+- Cấu hình `UPLOAD_DIR` trong `.env` nếu muốn đổi nơi lưu, mặc định là `./uploads` tính từ thư mục chạy Java. Giữ thư mục này ngoài thư mục phục vụ web. Docker Compose production gắn volume `uploads` tại `/app/uploads`. Sao lưu cả volume tệp và PostgreSQL khi di chuyển hệ thống.
 
 ### Đóng gói
 
@@ -90,9 +98,10 @@ Chạy `pnpm build`, chép nội dung `frontend/dist` vào `backend/src/main/res
 
 - **Soạn nội dung nâng cao (8).** Giảng viên tạo bài viết định dạng bằng BlockNote hoặc chọn bài video YouTube/Vimeo. Gõ `/` trong bài viết để thêm công thức MathLive hoặc khối mã. Bài giáo trình hiện có giữ nguyên cách hiển thị cho đến khi giảng viên chủ động chuyển định dạng. Nội dung HTML được lọc trước khi lưu, và video được tính vào tiến độ như bài đọc.
 
+- **Tải và quản lý tệp (9).** Chủ khóa quản lý ảnh bìa và tài liệu. API kiểm tra quyền sở hữu khi ghi và kiểm tra ghi danh khi đọc tài liệu.
+
 ## Hướng phát triển
 
-9. Tải và quản lý tệp
 10. Thông báo khóa học
 11. Bình luận và thảo luận
 12. Ngân hàng câu hỏi và chế độ thi nâng cao
