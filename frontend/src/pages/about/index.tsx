@@ -12,8 +12,8 @@ export function AboutPage() {
         <p>Trường Điện - Điện tử, Đại học Bách khoa Hà Nội</p>
         <p>Giảng viên hướng dẫn ThS. Hoàng Quang Huy</p>
         <ul className="list-disc space-y-2 pl-6">
-          <li>Nguyễn Đức Mười (MSSV 202414269) – Backend</li>
-          <li>Nguyễn Đức Lương (MSSV 202414235) – Frontend</li>
+          <li>Nguyễn Đức Mười (MSSV 202414269) – Trưởng nhóm, thiết kế hệ thống và backend</li>
+          <li>Nguyễn Đức Lương (MSSV 202414235) – Thành viên thực hiện, phụ trách frontend</li>
         </ul>
       </div>
     </PageShell>

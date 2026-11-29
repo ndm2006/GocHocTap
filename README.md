@@ -10,8 +10,8 @@ Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 
 | Thành viên | MSSV | Phụ trách |
 | --- | --- | --- |
-| Nguyễn Đức Mười | 202414269 | Backend |
-| Nguyễn Đức Lương | 202414235 | Frontend |
+| Nguyễn Đức Mười | 202414269 | Trưởng nhóm, thiết kế hệ thống và phụ trách backend. Điều phối phạm vi, thiết kế API và dữ liệu, kiểm thử nghiệp vụ phía máy chủ. |
+| Nguyễn Đức Lương | 202414235 | Thành viên thực hiện, phụ trách frontend. Triển khai giao diện theo vai trò, tích hợp API và kiểm tra luồng thao tác trên trình duyệt. |
 
 ## Tính năng
 
@@ -22,6 +22,9 @@ Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 5. Quiz và lưu kết quả
 6. Tiến độ học
 7. Quản trị và hồ sơ nâng cao
+8. Soạn nội dung nâng cao
+9. Tải và quản lý tệp
+10. Thông báo khóa học
 
 ## Chạy riêng frontend với dữ liệu mẫu
 
@@ -33,7 +36,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Mở [danh mục mẫu](http://localhost:5174/courses) để xem 12 khóa và ảnh bìa. Chọn **Bắt đầu ngay** để vào vai học viên hoặc giảng viên. Bạn có thể sửa hồ sơ mẫu trong menu tài khoản. Học viên mẫu đã có một khóa được duyệt và một yêu cầu chờ duyệt. Đăng xuất để đổi vai trò.
+Mở [danh mục mẫu](http://localhost:5174/courses) để xem 12 khóa và ảnh bìa. Mở trang **Đăng nhập** rồi chọn **Vào vai học viên** hoặc **Vào vai giảng viên**. Bạn có thể sửa hồ sơ mẫu trong menu tài khoản. Học viên mẫu đã có một khóa được duyệt và một yêu cầu chờ duyệt. Đăng xuất để đổi vai trò.
 
 Vite đọc dữ liệu mẫu Flyway từ mã nguồn và phục vụ API mô phỏng trong bộ nhớ. Chế độ này chạy được khi cả Spring Boot và PostgreSQL đều tắt. Khởi động lại Vite sẽ đặt lại dữ liệu mẫu. Có thể dùng `pnpm dev:demo` tương đương `pnpm dev`.
 
@@ -64,13 +67,14 @@ Compose dùng volume riêng cho `gochoctap-dev` và `gochoctap-prod`. Dùng data
 | Đánh dấu đã học, nộp quiz và xem bảng điểm | Thử với dữ liệu trong bộ nhớ | Backend chấm và lưu vào PostgreSQL, dữ liệu còn sau khi khởi động lại ứng dụng |
 | Sửa hồ sơ và phân quyền | Sửa tên trên tài khoản mẫu | Lưu hồ sơ và đổi vai trò từ **Quản lý người dùng** |
 | Tải bìa và đính kèm tài liệu | Thử với tệp trong bộ nhớ, xóa khi dừng frontend mẫu | Lưu tệp trong `UPLOAD_DIR`, lưu quyền truy cập trong PostgreSQL |
+| Nhận thông báo | Thử chuông thông báo trong ứng dụng | Nhận bảng tin, nhắc bài, kết quả ghi danh và xem trước trên máy tính khi đã bật Web Push |
 | Kiểm tra API và Flyway | Dùng API mô phỏng | Kiểm tra API Spring Boot, migration và ràng buộc PostgreSQL |
 
 ### Dữ liệu mẫu
 
-Flyway cập nhật 12 khóa theo chương 1–12 của [giáo trình Kỹ thuật phần mềm ứng dụng](https://fossbk-spec.github.io/ktpmud-book/syllabus), do LivingBook (fossbk-spec) công bố. Chương 0 là phần dẫn nhập. Bản công khai ghi bản quyền © 2026. Góc Học Tập dùng bài giảng diễn giải, ví dụ tự biên soạn và liên kết trực tiếp tới từng phần của bản gốc.
+Flyway cập nhật 12 khóa theo chương 1–12 của [giáo trình Kỹ thuật phần mềm ứng dụng](https://fossbk-spec.github.io/ktpmud-book/syllabus), do LivingBook (fossbk-spec) công bố. Chương 0 là phần dẫn nhập. Bản công khai ghi bản quyền © 2026. Góc Học Tập dùng bài giảng diễn giải, ví dụ tự biên soạn và liên kết trực tiếp tới từng phần của giáo trình.
 
-Mỗi khóa có mục tiêu, phần lý thuyết, tình huống, thực hành, câu hỏi tự kiểm tra và tài liệu đọc thêm. Bản gốc chứa thêm sơ đồ, mã và bài tập chi tiết. Migration giữ nguyên ID của các bài ôn tập và quiz đã có để bảo toàn tiến độ và điểm. Các khóa thuộc email đầu tiên trong `TEACHER_EMAILS` khi khởi tạo DB mới.
+Mỗi khóa có mục tiêu, phần lý thuyết, tình huống, thực hành, câu hỏi tự kiểm tra và tài liệu đọc thêm. Giáo trình chứa thêm sơ đồ, mã và bài tập chi tiết. Migration giữ nguyên ID của các bài ôn tập và quiz đã có để bảo toàn tiến độ và điểm. Các khóa thuộc email đầu tiên trong `TEACHER_EMAILS` khi khởi tạo DB mới.
 
 ### Ảnh bìa và tài liệu
 
@@ -81,15 +85,17 @@ Mỗi khóa có mục tiêu, phần lý thuyết, tình huống, thực hành, c
 
 ### Đóng gói
 
-Chạy `pnpm build`, chép nội dung `frontend/dist` vào `backend/src/main/resources/static` và tạo JAR bằng Maven. Chạy `docker compose -f docker-compose.prod.yml up --build -d`. Đăng ký callback HTTPS tương ứng với địa chỉ triển khai.
+1. Trong `frontend`, chạy `pnpm install --frozen-lockfile` và `pnpm build`.
+2. Chép nội dung `frontend/dist` vào `backend/src/main/resources/static`. Trong `backend`, chạy `./mvnw clean package` hoặc `.\\mvnw.cmd clean package` trên Windows để đóng gói giao diện cùng JAR. Bộ kiểm thử mặc định dùng Docker.
+3. Từ thư mục gốc, chạy `docker compose -f docker-compose.prod.yml up --build -d`. Đăng ký callback HTTPS tương ứng với địa chỉ triển khai.
 
 ## Kiểm tra
 
 - Frontend chạy `pnpm lint`, `pnpm format:check` và `pnpm build`.
-- Backend chạy `./mvnw verify` với Docker để Testcontainers khởi tạo PostgreSQL 18.
+- Backend chạy `./mvnw spotless:check verify` với Docker để Testcontainers khởi tạo PostgreSQL 18. Chạy `.\\mvnw.cmd spotless:check verify` trên Windows.
 - Thử Google bằng hai phiên trình duyệt riêng. Giảng viên vào trang quản lý, học viên vào **Khóa của tôi**.
 - Tạo khóa nháp, xuất bản, gửi yêu cầu ghi danh rồi thử từ chối và chấp nhận. Dùng thêm tài khoản giảng viên khác để thử quyền sửa khóa và xem bảng điểm.
-- Mở bài học, đánh dấu đã học, nộp quiz và tải lại **Khóa của tôi** để đối chiếu tiến độ và điểm.
+- Mở bài học, đánh dấu đã học, nộp quiz và tải lại **Khóa của tôi** để đối chiếu tiến độ và điểm. Chủ khóa xem trạng thái, thời gian và chi tiết từng câu trong bảng điểm quiz. Bài nộp trước migration vẫn hiển thị điểm đã lưu. Chi tiết đáp án được lưu từ các lượt nộp mới.
 - Dùng tài khoản admin mở **Quản lý người dùng** và chuyển một học viên thành giảng viên. Quay lại tab của học viên hoặc tải lại. Menu giảng viên xuất hiện và vai trò vẫn giữ sau lần đăng nhập Google tiếp theo.
 - Với tài khoản học viên, mở `/admin/users` để kiểm tra ứng dụng tự chuyển về **Khóa của tôi**. Gọi trực tiếp `GET /api/admin/users` vẫn trả HTTP 403. Giảng viên mở cùng trang sẽ về bảng điều khiển giảng viên. Khách được chuyển đến trang đăng nhập.
 - Nếu chỉ có một quản trị viên, bảng người dùng khóa lựa chọn đổi vai trò của tài khoản đó. API cũng từ chối với HTTP 409. Để bàn giao, cấp quyền cho một tài khoản thứ hai và xác nhận tài khoản đó mở được bảng quản trị trước khi hạ quyền tài khoản cũ.
@@ -110,12 +116,14 @@ Chủ khóa đăng, sửa hoặc xóa thông báo trong **Bảng tin khóa học
 2. Khởi động lại backend. Dùng trang qua HTTPS, hoặc dùng localhost khi phát triển. Safari trên iOS cần thêm ứng dụng vào Màn hình chính và mở từ biểu tượng đó.
 3. Sau khi đăng nhập, chọn **Cho phép** trong hộp thoại của Góc Học Tập rồi xác nhận với trình duyệt. Chọn **Để sau** để hoãn 7 ngày. Bật hoặc tắt từng thiết bị trong menu chuông hoặc **Hồ sơ cá nhân**. Khi đã chặn trong trình duyệt, dùng cài đặt quyền của trang để bật lại.
 4. Dùng hai tài khoản và hai phiên trình duyệt. Học viên bật thông báo, chuyển tab, giảng viên duyệt ghi danh. Bấm thông báo hệ thống để mở khóa. Tắt công tắc, lưu bài mới rồi kiểm tra chuông trong ứng dụng vẫn nhận tin. Bật lại và thử với một bài mới khác. Vị trí và khả năng hiển thị thông báo do trình duyệt và hệ điều hành điều khiển.
-5. Thông báo máy tính hiển thị im lặng. Có thể bật hoặc tắt trong menu chuông hoặc trang hồ sơ. Web Push dùng dịch vụ của trình duyệt. Nếu bỏ trống cấu hình VAPID, bảng tin và chuông trong ứng dụng vẫn hoạt động.
-
-Chủ khóa xem trạng thái, thời gian và chi tiết từng câu trong bảng điểm quiz. Bài nộp trước migration vẫn hiển thị điểm đã lưu. Chi tiết đáp án được lưu từ các lượt nộp mới.
+5. Thông báo máy tính hiển thị im lặng. Thông báo ngắn có tiêu đề và nội dung cụ thể. Với thông báo dài, phần xem trước được rút gọn và có thể bấm để mở mục tương ứng. Có thể bật hoặc tắt trong menu chuông hoặc trang hồ sơ. Web Push dùng dịch vụ của trình duyệt. Nếu bỏ trống cấu hình VAPID, bảng tin và chuông trong ứng dụng vẫn hoạt động.
 
 ## Hướng phát triển
 11. Bình luận và thảo luận
 12. Ngân hàng câu hỏi và chế độ thi nâng cao
 
-[Xem kế hoạch và tiêu chí nghiệm thu](docs/ke-hoach.md)
+## Tài liệu bàn giao
+
+- [Kế hoạch và tiêu chí nghiệm thu](docs/ke-hoach.md)
+- [Báo cáo kỹ thuật (PDF)](docs/bao-cao.pdf) · [Bản chỉnh sửa](docs/bao-cao.html)
+- [Slide trình bày (PDF)](docs/slide.pdf) · [Bản chỉnh sửa](docs/slide.html)
