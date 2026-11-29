@@ -13,7 +13,7 @@ function LegalPage({ title, children }: { title: string; children: ReactNode }) 
 
 export function TermsPage() {
   return (
-    <LegalPage title="Điều khoản sử dụng">
+    <LegalPage title="Điều khoản dịch vụ">
       <section>
         <h2>Phạm vi sử dụng</h2>
         <p>

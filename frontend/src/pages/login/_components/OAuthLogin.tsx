@@ -1,15 +1,44 @@
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { BookOpen } from 'lucide-react';
 import { GocHocTap } from '@/components/GocHocTap';
 import { ROUTES } from '@/lib/routes';
 import { Link } from 'react-router-dom';
 
+const googleSignInUrl = '/oauth2/authorization/google';
+const googleNoticeKey = 'gochoctap.google-sign-in-notice.v1';
+
+function hasAcceptedGoogleNotice() {
+  try {
+    return window.localStorage.getItem(googleNoticeKey) === 'accepted';
+  } catch {
+    return false;
+  }
+}
+
+function acceptGoogleNotice() {
+  try {
+    window.localStorage.setItem(googleNoticeKey, 'accepted');
+  } catch {
+    // The user can still sign in when the browser blocks local storage.
+  }
+
+  window.location.assign(googleSignInUrl);
+}
+
 export function OAuthLogin() {
   const isDemo = import.meta.env.DEV && import.meta.env.MODE === 'demo';
-  const handleLogin = () => {
-    window.location.href = '/oauth2/authorization/google';
-  };
 
   return (
     <Card className="w-full shadow-xl border-0 ring-1 ring-border rounded-2xl overflow-hidden backdrop-blur-md bg-background/80">
@@ -42,44 +71,90 @@ export function OAuthLogin() {
             </form>
           </>
         ) : (
-          <Button
-            variant="outline"
-            size="lg"
-            className="w-full h-12 rounded-xl text-base justify-start px-6 gap-4 hover:bg-accent hover:text-accent-foreground transition-colors shadow-sm"
-            onClick={handleLogin}
-          >
-            <svg className="w-5 h-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                fill="#4285F4"
-              />
-              <path
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                fill="#34A853"
-              />
-              <path
-                d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z"
-                fill="#FBBC05"
-              />
-              <path
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                fill="#EA4335"
-              />
-            </svg>
-            Đăng nhập với Google
-          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full h-12 rounded-xl text-base justify-start px-6 gap-4 hover:bg-accent hover:text-accent-foreground transition-colors shadow-sm"
+                onClick={(event) => {
+                  if (hasAcceptedGoogleNotice()) {
+                    event.preventDefault();
+                    window.location.assign(googleSignInUrl);
+                  }
+                }}
+              >
+                <svg className="w-5 h-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                    fill="#4285F4"
+                  />
+                  <path
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                    fill="#34A853"
+                  />
+                  <path
+                    d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z"
+                    fill="#FBBC05"
+                  />
+                  <path
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                    fill="#EA4335"
+                  />
+                </svg>
+                Đăng nhập với Google
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+              <AlertDialogHeader>
+                <AlertDialogTitle>Trước khi đăng nhập với Google</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Góc Học Tập dùng mã tài khoản và email đã xác minh để nhận diện bạn, cùng tên và
+                  ảnh đại diện nếu có để tạo hồ sơ.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <ul className="space-y-2 text-sm text-primary">
+                <li>
+                  <Link
+                    className="underline underline-offset-4"
+                    to={ROUTES.TERMS}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Điều khoản dịch vụ (mở tab mới)
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    className="underline underline-offset-4"
+                    to={ROUTES.PRIVACY}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Chính sách quyền riêng tư (mở tab mới)
+                  </Link>
+                </li>
+              </ul>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Quay lại</AlertDialogCancel>
+                <AlertDialogAction onClick={acceptGoogleNotice}>
+                  Đồng ý và tiếp tục
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
         {!isDemo && (
           <p className="text-center text-sm text-muted-foreground">
-            Khi tiếp tục, bạn đồng ý với{' '}
+            Bạn có thể đọc{' '}
             <Link className="text-primary underline underline-offset-4" to={ROUTES.TERMS}>
-              Điều khoản sử dụng
+              Điều khoản dịch vụ
             </Link>
-            . Xem{' '}
+            và{' '}
             <Link className="text-primary underline underline-offset-4" to={ROUTES.PRIVACY}>
               Chính sách quyền riêng tư
             </Link>{' '}
-            để biết Góc Học Tập sử dụng thông tin Google như thế nào.
+            trước khi đăng nhập.
           </p>
         )}
       </CardContent>

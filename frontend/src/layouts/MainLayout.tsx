@@ -128,7 +128,7 @@ export function MainLayout() {
               Giới thiệu · Nhóm 57
             </Link>
             <Link to={ROUTES.TERMS} className="hover:text-foreground">
-              Điều khoản sử dụng
+              Điều khoản dịch vụ
             </Link>
             <Link to={ROUTES.PRIVACY} className="hover:text-foreground">
               Chính sách quyền riêng tư
