@@ -187,7 +187,19 @@ export function demoApi(): Plugin {
     ['demo-course-2', 'requested'],
   ]);
   const completed = new Set<string>(['demo-course-1-chapter-1-lesson-1']);
-  const sessions = new Map<string, { startedAt: string; result?: QuizResult }>();
+  const sessions = new Map<
+    string,
+    {
+      startedAt: string;
+      result?: QuizResult;
+      questionResults?: {
+        statement: string;
+        choices: string[];
+        selectedChoice: number | null;
+        correctChoice: number;
+      }[];
+    }
+  >();
 
   curriculum.forEach((item, index) => {
     const previous = seed.find(({ title }) => title === item.previousTitle);
@@ -747,12 +759,22 @@ export function demoApi(): Plugin {
         }
         if (method === 'GET') {
           requireTeacher();
-          const result = sessions.get(id)?.result;
-          return reply(
-            result
-              ? [{ ...result, sessionId: id, userId: student.id, displayName: student.displayName }]
-              : [],
-          );
+          const session = sessions.get(id);
+          if (!session) return reply([]);
+          const { result } = session;
+          return reply([
+            {
+              sessionId: id,
+              userId: student.id,
+              displayName: student.displayName,
+              startedAt: session.startedAt,
+              isDone: !!result,
+              submittedAt: result?.submittedAt ?? null,
+              score: result?.score ?? null,
+              correctCount: result?.correctCount ?? null,
+              totalQuestions: result?.totalQuestions ?? null,
+            },
+          ]);
         }
         if (method === 'POST') {
           requireStudent();
@@ -771,6 +793,16 @@ export function demoApi(): Plugin {
     }
 
     if (resource === 'sessions') {
+      if (action === 'submission' && method === 'GET') {
+        requireTeacher();
+        const session = sessions.get(id);
+        check(session?.result, 404);
+        return reply({
+          displayName: student.displayName,
+          result: { ...session.result, sessionId: id, testId: id, startedAt: session.startedAt },
+          questionResults: session.questionResults ?? null,
+        });
+      }
       requireStudent();
       const session = sessions.get(id);
       const quiz = questions.get(id);
@@ -785,6 +817,12 @@ export function demoApi(): Plugin {
           const correctCount = quiz.filter(
             (question) => question.correctChoice === answers[question.id],
           ).length;
+          session.questionResults = quiz.map(({ id, statement, choices, correctChoice }) => ({
+            statement,
+            choices,
+            correctChoice,
+            selectedChoice: answers[id] ?? null,
+          }));
           session.result = {
             correctCount,
             totalQuestions,

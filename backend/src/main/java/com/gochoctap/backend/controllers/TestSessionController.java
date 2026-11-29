@@ -76,6 +76,15 @@ public class TestSessionController {
     return ResponseEntity.ok(res);
   }
 
+  @GetMapping("/sessions/{sessionId}/submission")
+  @PreAuthorize(
+      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_TESTS)")
+  public TestSubmissionDetailResponse getSubmissionDetail(
+      @PathVariable Long sessionId, @AuthenticationPrincipal OAuth2User principal) {
+    return testSessionService.getSubmissionDetail(
+        sessionId, AuthUtils.getCurrentUserId(principal, userRepository));
+  }
+
   @GetMapping("/tests/sessions/my")
   @PreAuthorize(
       "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).ACCESS_TESTS)")

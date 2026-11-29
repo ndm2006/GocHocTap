@@ -2,7 +2,10 @@ package com.gochoctap.backend.entities;
 
 import jakarta.persistence.*;
 import java.time.ZonedDateTime;
+import java.util.List;
 import org.hibernate.annotations.Generated;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "test_sessions")
@@ -34,6 +37,17 @@ public class TestSessionEntity {
   @Column(name = "total_questions")
   private Integer totalQuestions;
 
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "question_results")
+  private List<QuestionResult> questionResults;
+
+  public record QuestionResult(
+      String statement, List<String> choices, Integer selectedChoice, int correctChoice) {}
+
+  public List<QuestionResult> getQuestionResults() {
+    return questionResults;
+  }
+
   public Double getScore() {
     return score;
   }
@@ -46,7 +60,9 @@ public class TestSessionEntity {
     return totalQuestions;
   }
 
-  public void submit(int correctCount, int totalQuestions, double score) {
+  public void submit(
+      int correctCount, int totalQuestions, double score, List<QuestionResult> questionResults) {
+    this.questionResults = List.copyOf(questionResults);
     this.correctCount = correctCount;
     this.totalQuestions = totalQuestions;
     this.score = score;

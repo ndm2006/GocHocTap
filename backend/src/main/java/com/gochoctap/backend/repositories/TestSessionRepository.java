@@ -17,7 +17,7 @@ public interface TestSessionRepository extends JpaRepository<TestSessionEntity, 
   @Query("select s from TestSessionEntity s where s.id = :id")
   Optional<TestSessionEntity> findForUpdate(Long id);
 
-  List<TestSessionEntity> findByTestIdAndIsDoneTrueOrderBySubmittedAtDesc(Long testId);
+  List<TestSessionEntity> findByTestIdOrderByStartedAtDesc(Long testId);
 
   Page<TestSessionEntity> findByUserIdAndIsDoneTrue(Long userId, Pageable pageable);
 }

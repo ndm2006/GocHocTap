@@ -4,6 +4,7 @@ import com.gochoctap.backend.dtos.*;
 import com.gochoctap.backend.entities.EnrollmentId;
 import com.gochoctap.backend.entities.LessonTestEntity;
 import com.gochoctap.backend.entities.TestSessionEntity;
+import com.gochoctap.backend.entities.TestSessionEntity.QuestionResult;
 import com.gochoctap.backend.repositories.*;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -74,8 +75,21 @@ public class TestSessionService {
     requireEnrollment(test, userId);
     var questions = requireQuestions(test.getId());
     int correct = quizScoringService.calculateCorrectCount(questions, answers);
+    var questionResults =
+        questions.stream()
+            .map(
+                q ->
+                    new QuestionResult(
+                        q.getStatement(),
+                        q.getChoices(),
+                        answers.get(q.getId()),
+                        q.getCorrectChoice()))
+            .toList();
     session.submit(
-        correct, questions.size(), quizScoringService.calculateScore(correct, questions.size()));
+        correct,
+        questions.size(),
+        quizScoringService.calculateScore(correct, questions.size()),
+        questionResults);
     return TestResultResponse.from(session);
   }
 
@@ -94,6 +108,25 @@ public class TestSessionService {
   }
 
   @Transactional(readOnly = true)
+  public TestSubmissionDetailResponse getSubmissionDetail(Long sessionId, Long userId) {
+    var session =
+        testSessionRepo
+            .findById(sessionId)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
+    if (!session.getTest().getCourse().getAuthor().getId().equals(userId)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+    }
+    if (!session.isDone()) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Quiz result not found");
+    }
+    return new TestSubmissionDetailResponse(
+        session.getUser().getDisplayName(),
+        TestResultResponse.from(session),
+        session.getQuestionResults());
+  }
+
+  @Transactional(readOnly = true)
   public List<TestSessionSummaryResponse> listTestSessions(Long testId, Long userId) {
     var test =
         lessonTestRepo
@@ -102,8 +135,9 @@ public class TestSessionService {
     if (!test.getCourse().getAuthor().getId().equals(userId)) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
     }
-    return testSessionRepo.findByTestIdAndIsDoneTrueOrderBySubmittedAtDesc(testId).stream()
-        .map(s -> TestSessionSummaryResponse.from(s, TestResultResponse.from(s)))
+    return testSessionRepo.findByTestIdOrderByStartedAtDesc(testId).stream()
+        .map(
+            s -> TestSessionSummaryResponse.from(s, s.isDone() ? TestResultResponse.from(s) : null))
         .toList();
   }
 

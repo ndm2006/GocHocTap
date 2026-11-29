@@ -44,12 +44,27 @@ export interface MyTestSessionDto {
   submittedAt: string;
 }
 
+export interface TestSubmissionDetailDto {
+  displayName: string;
+  result: TestResultDto;
+  questionResults:
+    | {
+        statement: string;
+        choices: string[];
+        selectedChoice: number | null;
+        correctChoice: number;
+      }[]
+    | null;
+}
+
 export interface TestSessionSummaryDto {
   sessionId: string;
   userId: string;
   displayName: string;
-  submittedAt: string;
-  score: number;
-  correctCount: number;
-  totalQuestions: number;
+  startedAt: string;
+  submittedAt: string | null;
+  isDone: boolean;
+  score: number | null;
+  correctCount: number | null;
+  totalQuestions: number | null;
 }
