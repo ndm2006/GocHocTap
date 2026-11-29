@@ -1,12 +1,15 @@
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { BookOpen } from 'lucide-react';
 import { GocHocTap } from '@/components/GocHocTap';
 import { ROUTES } from '@/lib/routes';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 export function OAuthLogin() {
   const isDemo = import.meta.env.DEV && import.meta.env.MODE === 'demo';
+  const [searchParams] = useSearchParams();
+  const hasLoginError = !isDemo && searchParams.has('error');
+
   const handleLogin = () => {
     window.location.href = '/oauth2/authorization/google';
   };
@@ -19,15 +22,20 @@ export function OAuthLogin() {
             <BookOpen className="h-8 w-8 text-primary" />
           </div>
         </div>
-        <CardTitle className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-2xl font-semibold tracking-tight">
           Chào mừng đến với <GocHocTap />
-        </CardTitle>
+        </h1>
         <CardDescription className="text-base">
           {isDemo ? 'Chọn vai trò để dùng tài khoản mẫu' : 'Dùng tài khoản Google để đăng nhập'}
         </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-4 px-8 pb-8">
+        {hasLoginError && (
+          <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+            Không thể hoàn tất đăng nhập bằng Google. Hãy bấm nút bên dưới để thử lại.
+          </p>
+        )}
         {isDemo ? (
           <>
             <form method="post" action="/api/demo-login/student">
