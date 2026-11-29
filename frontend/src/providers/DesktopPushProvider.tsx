@@ -204,7 +204,8 @@ function DesktopPushSession({ userId, children }: { userId: string; children: Re
             <DialogTitle>Bật thông báo máy tính?</DialogTitle>
             <DialogDescription>
               Góc Học Tập có thể báo kết quả ghi danh, bài học mới và tin của khóa học khi bạn ở tab
-              khác. Thông báo xuất hiện im lặng. Bạn có thể tắt trong menu chuông hoặc hồ sơ.
+              khác. Nội dung xem trước hiển thị im lặng trên thiết bị. Bạn có thể tắt trong menu
+              chuông hoặc hồ sơ.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

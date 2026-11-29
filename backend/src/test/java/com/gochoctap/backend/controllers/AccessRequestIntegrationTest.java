@@ -8,8 +8,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gochoctap.backend.BaseIntegrationTest;
+import com.gochoctap.backend.repositories.PushSubscriptionRepository;
 import com.gochoctap.backend.repositories.TestSessionRepository;
 import com.gochoctap.backend.repositories.UserRepository;
+import com.gochoctap.backend.services.NotificationService.NotificationsCreated;
 import com.gochoctap.backend.services.UserPersistenceService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
@@ -17,11 +19,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 @TestPropertySource(properties = "app.teacher-emails=teacher@example.org, other@example.org")
 @Transactional
 class AccessRequestIntegrationTest extends BaseIntegrationTest {
@@ -31,6 +36,8 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
   @Autowired private UserPersistenceService userPersistenceService;
   @Autowired private UserRepository users;
   @Autowired private TestSessionRepository sessions;
+  @Autowired private PushSubscriptionRepository pushSubscriptions;
+  @Autowired private ApplicationEvents applicationEvents;
   private final ObjectMapper mapper = new ObjectMapper();
 
   @Test
@@ -48,6 +55,15 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
         .andExpect(jsonPath("$.roles[0]").value("teacher"));
     mvc.perform(get("/api/users/me").with(student))
         .andExpect(jsonPath("$.roles[0]").value("student"));
+
+    var unrelatedId = users.findByEmail("unrelated@example.org").orElseThrow().getId();
+    String studentEndpoint = "https://updates.push.services.mozilla.com/wpush/v2/student-test";
+    String unrelatedEndpoint = "https://updates.push.services.mozilla.com/wpush/v2/unrelated-test";
+    assertThat(pushSubscriptions.save(studentId, studentEndpoint, "test-key", "test-auth", "test"))
+        .isTrue();
+    assertThat(
+            pushSubscriptions.save(unrelatedId, unrelatedEndpoint, "test-key", "test-auth", "test"))
+        .isTrue();
 
     String course =
         create(
@@ -218,7 +234,34 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.items[3].kind").value("REJECTED"))
             .andReturn()
             .getResponse();
-    String notificationId = mapper.readTree(inbox.getContentAsString()).at("/items/0/id").asText();
+    var inboxItems = mapper.readTree(inbox.getContentAsString()).path("items");
+    var eventIds =
+        applicationEvents.stream(NotificationsCreated.class)
+            .flatMap(event -> event.ids().stream())
+            .toList();
+    assertThat(eventIds).hasSize(4);
+    for (var item : inboxItems) {
+      assertThat(eventIds).contains(Long.valueOf(item.path("id").asText()));
+    }
+    var deliveries = pushSubscriptions.findDeliveries(eventIds);
+    assertThat(deliveries)
+        .hasSize(4)
+        .allSatisfy(
+            delivery -> {
+              assertThat(delivery.endpoint()).isEqualTo(studentEndpoint);
+              assertThat(pushSubscriptions.stillRegistered(delivery)).isTrue();
+            });
+    assertThat(deliveries)
+        .filteredOn(delivery -> delivery.kind().equals("ANNOUNCEMENT"))
+        .singleElement()
+        .satisfies(delivery -> assertThat(delivery.announcementContent()).isEqualTo("Lịch mới"));
+    pushSubscriptions.delete(unrelatedId, studentEndpoint);
+    assertThat(deliveries).allMatch(pushSubscriptions::stillRegistered);
+    pushSubscriptions.delete(studentId, studentEndpoint);
+    assertThat(pushSubscriptions.findDeliveries(eventIds)).isEmpty();
+    assertThat(deliveries).noneMatch(pushSubscriptions::stillRegistered);
+
+    String notificationId = inboxItems.path(0).path("id").asText();
     mvc.perform(
             patch("/api/notifications/" + notificationId + "/read").with(unrelated).with(csrf()))
         .andExpect(status().isNoContent());

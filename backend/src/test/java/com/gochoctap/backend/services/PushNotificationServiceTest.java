@@ -55,6 +55,8 @@ class PushNotificationServiceTest {
             "APPROVED",
             4L,
             null,
+            null,
+            "Kiểm thử phần mềm",
             null);
     when(repository.findDeliveries(List.of(12L))).thenReturn(List.of(delivery));
     when(repository.stillRegistered(delivery)).thenReturn(false, true);
@@ -79,6 +81,60 @@ class PushNotificationServiceTest {
     assertThat(request.getValue().bodyPublisher())
         .hasValueSatisfying(body -> assertThat(body.contentLength()).isPositive());
     verify(repository).deleteExpired(delivery);
+  }
+
+  @Test
+  void showsShortAnnouncementsInFullAndTruncatesLongOnesWithoutBreakingUnicode() {
+    var shortDelivery =
+        new Delivery(
+            3L,
+            "",
+            "",
+            "",
+            12L,
+            "ANNOUNCEMENT",
+            4L,
+            null,
+            5L,
+            "Đổi lịch học",
+            "Lớp học lúc 14 giờ.\n\n Mang theo laptop.");
+    var shortNotice = PushNotificationService.payloadFor(shortDelivery);
+    assertThat(shortNotice.title()).isEqualTo("Đổi lịch học");
+    assertThat(shortNotice.body()).isEqualTo("Lớp học lúc 14 giờ. Mang theo laptop.");
+    assertThat(shortNotice.path()).isEqualTo("/courses/4#announcement-5");
+
+    var longDelivery =
+        new Delivery(
+            3L,
+            "",
+            "",
+            "",
+            12L,
+            "ANNOUNCEMENT",
+            4L,
+            null,
+            5L,
+            "📚".repeat(100),
+            "a".repeat(178) + "📚 và phần mô tả tiếp theo");
+    var longNotice = PushNotificationService.payloadFor(longDelivery);
+    assertThat(longNotice.title()).isEqualTo("📚".repeat(89) + "…");
+    assertThat(longNotice.body()).isEqualTo("a".repeat(178) + "📚…");
+  }
+
+  @Test
+  void usesTheCourseOrLessonNameForOtherNotifications() {
+    var lesson =
+        new Delivery(3L, "", "", "", 12L, "LESSON", 4L, 6L, null, "Viết ca kiểm thử", null);
+    var approval =
+        new Delivery(3L, "", "", "", 13L, "APPROVED", 4L, null, null, "Kiểm thử phần mềm", null);
+    var rejection =
+        new Delivery(3L, "", "", "", 14L, "REJECTED", 4L, null, null, "Kiểm thử phần mềm", null);
+    assertThat(PushNotificationService.payloadFor(lesson))
+        .isEqualTo(
+            new PushNotificationService.Payload(
+                "Có bài học mới", "Viết ca kiểm thử", "/courses/4/lessons/6", "12"));
+    assertThat(PushNotificationService.payloadFor(approval).body()).isEqualTo("Kiểm thử phần mềm");
+    assertThat(PushNotificationService.payloadFor(rejection).body()).isEqualTo("Kiểm thử phần mềm");
   }
 
   private static String publicKey(KeyPair pair) {

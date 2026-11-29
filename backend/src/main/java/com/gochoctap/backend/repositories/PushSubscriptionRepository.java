@@ -22,7 +22,9 @@ public class PushSubscriptionRepository {
       String kind,
       Long courseId,
       Long lessonId,
-      Long announcementId) {}
+      Long announcementId,
+      String message,
+      String announcementContent) {}
 
   public boolean save(Long userId, String endpoint, String p256dh, String auth, String userAgent) {
     return jdbc.sql(
@@ -81,8 +83,9 @@ public class PushSubscriptionRepository {
     return jdbc.sql(
             """
         SELECT s.id, s.endpoint, s.p256dh, s.auth, n.id AS notification_id, n.kind, n.course_id,
-          n.lesson_id, n.announcement_id
+          n.lesson_id, n.announcement_id, n.message, a.content AS announcement_content
         FROM push_subscription s JOIN notifications n ON n.user_id = s.user_id
+        LEFT JOIN announcements a ON a.id = n.announcement_id AND a.course_id = n.course_id
         WHERE n.id IN (:ids)
         """)
         .param("ids", ids)

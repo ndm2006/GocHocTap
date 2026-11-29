@@ -67,8 +67,9 @@ export function PrivacyPage() {
         <p>
           Khi bạn bật thông báo máy tính, hệ thống lưu địa chỉ đăng ký do trình duyệt cấp, khóa mã
           hóa, thông tin trình duyệt và thời điểm đăng ký. Dịch vụ đẩy của trình duyệt chuyển thông
-          báo đã mã hóa tới thiết bị. Bạn có thể xóa đăng ký của thiết bị trong menu chuông hoặc hồ
-          sơ. Thông báo trong ứng dụng vẫn có thể đọc khi bạn đăng nhập.
+          báo đã mã hóa tới thiết bị. Tiêu đề và một phần nội dung có thể hiện trên màn hình khóa,
+          tùy cài đặt của thiết bị. Bạn có thể tắt thông báo máy tính trong menu chuông hoặc hồ sơ.
+          Thông báo trong ứng dụng vẫn có thể đọc khi bạn đăng nhập.
         </p>
       </section>
       <section>

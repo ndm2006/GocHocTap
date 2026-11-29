@@ -32,6 +32,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class PushNotificationService {
   private static final Logger LOG = LoggerFactory.getLogger(PushNotificationService.class);
+  private static final int TITLE_LIMIT = 90;
+  private static final int BODY_LIMIT = 180;
   private final PushSubscriptionRepository subscriptions;
   private final ObjectMapper mapper;
   private final String publicKey;
@@ -146,17 +148,7 @@ public class PushNotificationService {
     try {
       if (!subscriptions.stillRegistered(delivery)) return;
       checkEndpoint(delivery.endpoint());
-      Kind kind = Kind.valueOf(delivery.kind());
-      String path = "/courses/" + delivery.courseId();
-      if (delivery.lessonId() != null) path += "/lessons/" + delivery.lessonId();
-      if (delivery.announcementId() != null) path += "#announcement-" + delivery.announcementId();
-      byte[] payload =
-          mapper.writeValueAsBytes(
-              new Payload(
-                  kind.title(),
-                  "Mở Góc Học Tập để xem chi tiết.",
-                  path,
-                  delivery.notificationId().toString()));
+      byte[] payload = mapper.writeValueAsBytes(payloadFor(delivery));
       var notification =
           new Notification(delivery.endpoint(), delivery.p256dh(), delivery.auth(), payload, 3600);
       int status = transport.deliver(notification);
@@ -168,6 +160,27 @@ public class PushNotificationService {
     } catch (Exception error) {
       LOG.warn("Web Push delivery failed ({})", error.getClass().getSimpleName());
     }
+  }
+
+  static Payload payloadFor(Delivery delivery) {
+    Kind kind = Kind.valueOf(delivery.kind());
+    String path = "/courses/" + delivery.courseId();
+    if (delivery.lessonId() != null) path += "/lessons/" + delivery.lessonId();
+    if (delivery.announcementId() != null) path += "#announcement-" + delivery.announcementId();
+
+    String title = kind.title();
+    String body = preview(delivery.message(), BODY_LIMIT);
+    if (kind == Kind.ANNOUNCEMENT && delivery.announcementContent() != null) {
+      title = preview(delivery.message(), TITLE_LIMIT);
+      body = preview(delivery.announcementContent(), BODY_LIMIT);
+    }
+    return new Payload(title, body, path, delivery.notificationId().toString());
+  }
+
+  private static String preview(String text, int limit) {
+    String line = text.replaceAll("(?U)\\s+", " ").strip();
+    if (line.codePointCount(0, line.length()) <= limit) return line;
+    return line.substring(0, line.offsetByCodePoints(0, limit - 1)).stripTrailing() + "…";
   }
 
   static URI checkEndpoint(String endpoint) {
