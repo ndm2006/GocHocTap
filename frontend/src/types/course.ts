@@ -52,7 +52,7 @@ export type AccessRequest = AccessRequestDto & { courseTitle: string };
 // Module & Lesson DTOs
 // ============================================================
 
-export type LessonType = 'blog' | 'test';
+export type LessonType = 'blog' | 'video' | 'test';
 
 export interface ModuleDto {
   id: string;
@@ -86,7 +86,8 @@ export interface CreateLessonRequest {
 
 /** Chi tiết bài học văn bản hoặc quiz cuối khóa */
 export interface LessonDetailDto extends LessonDto {
-  blog?: { content: string } | null;
+  blog?: { content: string; richText?: boolean } | null;
+  video?: { provider: 'youtube' | 'vimeo'; providerValue: string } | null;
   test?: { statement: string } | null;
 }
 

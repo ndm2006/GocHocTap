@@ -88,7 +88,20 @@ public class LessonController {
 
   // --- ENDPOINTS CẬP NHẬT CHI TIẾT SUBTYPE BÀI HỌC ---
 
-  // PUT /api/lessons/{id}/blog — Cập nhật văn bản bài học
+  // PUT /api/lessons/{id}/video — Cập nhật link video YouTube/Vimeo
+  @PutMapping("/{id}/video")
+  @PreAuthorize(
+      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+  public ResponseEntity<Void> updateVideoContent(
+      @PathVariable Long id,
+      @Valid @RequestBody UpdateLessonVideoRequest req,
+      @AuthenticationPrincipal OAuth2User principal) {
+    Long userId = AuthUtils.getCurrentUserId(principal, userRepository);
+    lessonService.updateLessonVideo(id, req, userId);
+    return ResponseEntity.noContent().build();
+  }
+
+  // PUT /api/lessons/{id}/blog — Cập nhật nội dung bài viết
   @PutMapping("/{id}/blog")
   @PreAuthorize(
       "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")

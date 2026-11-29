@@ -1,5 +1,6 @@
 package com.gochoctap.backend.services;
 
+import com.gochoctap.backend.common.util.HtmlSanitizer;
 import com.gochoctap.backend.dtos.*;
 import com.gochoctap.backend.entities.*;
 import com.gochoctap.backend.repositories.*;
@@ -19,6 +20,7 @@ public class LessonService {
 
   // Subtype Repositories
   private final LessonBlogRepository blogRepo;
+  private final LessonVideoRepository videoRepo;
   private final LessonTestRepository testRepo;
 
   private final LessonCompletionRepository completionRepo;
@@ -29,6 +31,7 @@ public class LessonService {
       CourseRepository courseRepo,
       EnrollmentRepository enrollmentRepo,
       LessonBlogRepository blogRepo,
+      LessonVideoRepository videoRepo,
       LessonTestRepository testRepo,
       LessonCompletionRepository completionRepo) {
     this.lessonRepo = lessonRepo;
@@ -36,6 +39,7 @@ public class LessonService {
     this.courseRepo = courseRepo;
     this.enrollmentRepo = enrollmentRepo;
     this.blogRepo = blogRepo;
+    this.videoRepo = videoRepo;
     this.testRepo = testRepo;
     this.completionRepo = completionRepo;
   }
@@ -67,7 +71,12 @@ public class LessonService {
     switch (req.type()) {
       case BLOG -> {
         LessonBlogEntity blog = new LessonBlogEntity(saved, "");
+        blog.setRichText(true);
         blogRepo.save(blog);
+      }
+      case VIDEO -> {
+        LessonVideoEntity video = new LessonVideoEntity(saved, VideoProvider.YOUTUBE, "");
+        videoRepo.save(video);
       }
       case TEST -> {
         LessonTestEntity test = new LessonTestEntity(saved, course, "");
@@ -139,13 +148,21 @@ public class LessonService {
     }
 
     LessonBlogResponse blogRes = null;
+    LessonVideoResponse videoRes = null;
     LessonTestResponse testRes = null;
 
     switch (lesson.getType()) {
       case BLOG -> {
         LessonBlogEntity blog = blogRepo.findById(id).orElse(null);
         if (blog != null) {
-          blogRes = new LessonBlogResponse(blog.getContent());
+          blogRes = new LessonBlogResponse(blog.getContent(), blog.isRichText());
+        }
+      }
+      case VIDEO -> {
+        LessonVideoEntity video = videoRepo.findById(id).orElse(null);
+        if (video != null) {
+          videoRes =
+              new LessonVideoResponse(video.getProvider().toJson(), video.getProviderValue());
         }
       }
       case TEST -> {
@@ -166,6 +183,7 @@ public class LessonService {
         lesson.getType(),
         lesson.getOrder(),
         blogRes,
+        videoRes,
         testRes,
         completed);
   }
@@ -190,8 +208,36 @@ public class LessonService {
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not a blog lesson"));
 
-    blog.setContent(req.content());
+    blog.setRichText(req.richText());
+    blog.setContent(req.richText() ? HtmlSanitizer.sanitize(req.content()) : req.content());
     blogRepo.save(blog);
+  }
+
+  @Transactional
+  public void updateLessonVideo(Long id, UpdateLessonVideoRequest req, Long userId) {
+    LessonEntity lesson =
+        lessonRepo
+            .findById(id)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found"));
+    Course course = lesson.getModule().getCourse();
+    if (!course.getAuthor().getId().equals(userId)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+    }
+
+    LessonVideoEntity video =
+        videoRepo
+            .findById(id)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not a video lesson"));
+    String providerValue = req.provider().normalizeUrl(req.providerValue());
+    if (providerValue == null) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid YouTube or Vimeo URL");
+    }
+
+    video.setProvider(req.provider());
+    video.setProviderValue(providerValue);
+    videoRepo.save(video);
   }
 
   @Transactional

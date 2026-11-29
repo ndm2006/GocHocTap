@@ -18,6 +18,9 @@ public class LessonBlogEntity {
   @Column(nullable = false)
   private String content;
 
+  @Column(name = "rich_text", nullable = false)
+  private boolean richText;
+
   @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
   @Generated
   private ZonedDateTime createdAt;
@@ -51,6 +54,14 @@ public class LessonBlogEntity {
 
   public void setContent(String content) {
     this.content = content;
+  }
+
+  public boolean isRichText() {
+    return richText;
+  }
+
+  public void setRichText(boolean richText) {
+    this.richText = richText;
   }
 
   public ZonedDateTime getCreatedAt() {

@@ -67,6 +67,9 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
     String lessons = "/api/modules/" + module + "/lessons";
     String first = create(lessons, teacher, "{\"title\":\"Tài nguyên\",\"type\":\"blog\"}");
     String second = create(lessons, teacher, "{\"title\":\"Mã trạng thái\",\"type\":\"blog\"}");
+    String video = create(lessons, teacher, "{\"title\":\"Video\",\"type\":\"video\"}");
+    String videoPath = "/api/lessons/" + video;
+    String richPath = "/api/lessons/" + second;
     String quiz = create(lessons, teacher, "{\"title\":\"Quiz cuối khóa\",\"type\":\"test\"}");
     String quizPath = "/api/tests/" + quiz;
     String requestPath = coursePath + "/access-requests";
@@ -93,6 +96,37 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
                 .content("{\"content\":\"Ví dụ <tag> dạng văn bản\"}"))
         .andExpect(status().isNoContent());
 
+    String richHtml =
+        """
+        <h2 onclick="removed()">Nội dung</h2><p><strong>Đậm</strong></p>
+        <div class="math-block-wrapper"><math-field read-only>x^2</math-field></div>
+        <p>Định luật <math-field read-only class="math-inline-preview">E=mc^2</math-field></p>
+        <pre><code class="language-javascript">let x = 2;</code></pre>
+        <p style="background-image:url(https://example.org/a);text-align:center">Căn giữa</p>
+        <script>removed()</script>
+        """;
+    String richPayload =
+        mapper.writeValueAsString(java.util.Map.of("content", richHtml, "richText", true));
+    updateContent(richPath + "/blog", other, richPayload).andExpect(status().isForbidden());
+    updateContent(richPath + "/blog", teacher, richPayload).andExpect(status().isNoContent());
+    updateContent(
+            videoPath + "/video",
+            teacher,
+            "{\"provider\":\"youtube\",\"providerValue\":\"https://example.org/watch?v=dQw4w9WgXcQ\"}")
+        .andExpect(status().isBadRequest());
+    String validVideo =
+        "{\"provider\":\"youtube\",\"providerValue\":\"https://youtu.be/dQw4w9WgXcQ\"}";
+    updateContent(videoPath + "/video", other, validVideo).andExpect(status().isForbidden());
+    updateContent(videoPath + "/video", teacher, validVideo).andExpect(status().isNoContent());
+    updateContent(
+            videoPath + "/video",
+            teacher,
+            "{\"provider\":\"vimeo\",\"providerValue\":\"https://player.vimeo.com/video/76979871\"}")
+        .andExpect(status().isNoContent());
+    mvc.perform(get(videoPath).with(teacher))
+        .andExpect(jsonPath("$.video.providerValue").value("https://vimeo.com/76979871"));
+    updateContent(videoPath + "/video", teacher, validVideo).andExpect(status().isNoContent());
+
     String question =
         create(
             quizPath + "/questions",
@@ -104,6 +138,8 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
     mvc.perform(get(coursePath + "/access-status").with(student))
         .andExpect(jsonPath("$.status").value("requested"));
     mvc.perform(get(coursePath + "/modules").with(student)).andExpect(status().isForbidden());
+    mvc.perform(get(videoPath).with(student)).andExpect(status().isForbidden());
+    mvc.perform(get(richPath).with(student)).andExpect(status().isForbidden());
     mvc.perform(post(decisionPath + "/approve").with(other).with(csrf()))
         .andExpect(status().isForbidden());
     mvc.perform(delete(decisionPath).with(teacher).with(csrf())).andExpect(status().isNoContent());
@@ -120,12 +156,33 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
     mvc.perform(get(coursePath + "/modules").with(student))
         .andExpect(jsonPath("$[0].lessons[0].id").value(second));
     mvc.perform(get("/api/lessons/" + first).with(student))
-        .andExpect(jsonPath("$.blog.content").value("Ví dụ <tag> dạng văn bản"));
+        .andExpect(jsonPath("$.blog.content").value("Ví dụ <tag> dạng văn bản"))
+        .andExpect(jsonPath("$.blog.richText").value(false));
+    var richResponse =
+        mvc.perform(get(richPath).with(student))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.blog.richText").value(true))
+            .andReturn()
+            .getResponse();
+    var savedHtml = mapper.readTree(richResponse.getContentAsString()).at("/blog/content").asText();
+    var document = org.jsoup.Jsoup.parseBodyFragment(savedHtml);
+    assertThat(document.select("script, [onclick]")).isEmpty();
+    assertThat(savedHtml).doesNotContain("background-image", "removed()");
+    assertThat(document.select("math-field").eachText()).containsExactly("x^2", "E=mc^2");
+    assertThat(document.select("strong").eachText()).containsExactly("Đậm");
+    assertThat(document.select("pre code.language-javascript").eachText())
+        .containsExactly("let x = 2;");
+    mvc.perform(get(videoPath).with(student))
+        .andExpect(jsonPath("$.video.provider").value("youtube"))
+        .andExpect(
+            jsonPath("$.video.providerValue").value("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+    mvc.perform(post(videoPath + "/complete").with(student).with(csrf()))
+        .andExpect(status().isNoContent());
     mvc.perform(post("/api/lessons/" + first + "/complete").with(student).with(csrf()))
         .andExpect(status().isNoContent());
     mvc.perform(get(coursePath + "/progress").with(student))
-        .andExpect(jsonPath("$.completedLessons").value(1))
-        .andExpect(jsonPath("$.totalLessons").value(2));
+        .andExpect(jsonPath("$.completedLessons").value(2))
+        .andExpect(jsonPath("$.totalLessons").value(3));
 
     mvc.perform(get(quizPath + "/questions").with(student))
         .andExpect(jsonPath("$[0].correctChoice").doesNotHaveJsonPath())
@@ -166,6 +223,12 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
     mvc.perform(get("/api/tests/sessions/my").with(student))
         .andExpect(jsonPath("$.content[0].courseId").value(course))
         .andExpect(jsonPath("$.content[0].score").value(100.0));
+  }
+
+  private org.springframework.test.web.servlet.ResultActions updateContent(
+      String path, RequestPostProcessor user, String payload) throws Exception {
+    return mvc.perform(
+        put(path).with(user).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(payload));
   }
 
   private RequestPostProcessor signIn(String username) {

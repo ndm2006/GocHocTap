@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { api } from '@/lib/api';
 import type { LessonDto } from '@/types';
-import { ArrowDown, ArrowUp, Edit, Trash2, FileText, CheckSquare } from 'lucide-react';
+import { ArrowDown, ArrowUp, Edit, Trash2, FileText, CheckSquare, Video } from 'lucide-react';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/lib/routes';
@@ -54,6 +54,8 @@ export function LessonItem({
     switch (lesson.type) {
       case 'blog':
         return <FileText className="w-4 h-4 text-emerald-500" />;
+      case 'video':
+        return <Video className="w-4 h-4 text-sky-500" />;
       case 'test':
         return <CheckSquare className="w-4 h-4 text-amber-500" />;
       default:

@@ -43,9 +43,9 @@ public class LessonCompletionService {
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found"));
 
     Long courseId = lesson.getModule().getCourse().getId();
-    if (lesson.getType() != com.gochoctap.backend.entities.LessonType.BLOG) {
+    if (lesson.getType() == com.gochoctap.backend.entities.LessonType.TEST) {
       throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST, "Only reading lessons count towards progress");
+          HttpStatus.BAD_REQUEST, "Only reading and video lessons count towards progress");
     }
     if (!lesson.getModule().getCourse().isPublished()
         || !enrollmentRepo.existsById(new EnrollmentId(userId, courseId))) {

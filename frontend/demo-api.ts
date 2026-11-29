@@ -1,3 +1,4 @@
+import { extractEmbed } from './src/lib/lesson-video';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -425,7 +426,7 @@ export function demoApi(): Plugin {
         requireCourseAccess(course);
         const lessons = chapters
           .flatMap((chapter) => chapter.lessons)
-          .filter(({ type }) => type === 'blog');
+          .filter(({ type }) => type !== 'test');
         const totalLessons = lessons.length;
         const completedLessons = lessons.filter((lesson) => completed.has(lesson.id)).length;
         return reply({
@@ -462,7 +463,7 @@ export function demoApi(): Plugin {
       }
       if (action === 'lessons' && method === 'POST') {
         const { title, type } = await readBody<Pick<LessonDetailDto, 'title' | 'type'>>(request);
-        check(type === 'blog' || type === 'test', 400);
+        check(type === 'blog' || type === 'video' || type === 'test', 400);
         if (type === 'test') {
           check(
             !modules.some(
@@ -480,7 +481,9 @@ export function demoApi(): Plugin {
           order: module.lessons.length,
           moduleId: id,
           ...stamp(),
-          ...(type === 'blog' ? { blog: { content: '' } } : { test: { statement: '' } }),
+          ...(type === 'blog' && { blog: { content: '', richText: true } }),
+          ...(type === 'video' && { video: { provider: 'youtube', providerValue: '' } }),
+          ...(type === 'test' && { test: { statement: '' } }),
         };
         module.lessons.push(lesson);
         if (type === 'test') questions.set(lesson.id, []);
@@ -497,7 +500,7 @@ export function demoApi(): Plugin {
       if (action === 'complete' && method === 'POST') {
         requireStudent();
         requireCourseAccess(getCourse(module.courseId));
-        check(lesson.type === 'blog', 400);
+        check(lesson.type !== 'test', 400);
         if (completed.has(id)) completed.delete(id);
         else completed.add(id);
         return reply({ completed: completed.has(id) });
@@ -521,7 +524,17 @@ export function demoApi(): Plugin {
       }
       if (action === 'blog' && method === 'PUT') {
         check(lesson.type === 'blog', 400);
-        lesson.blog = await readBody<{ content: string }>(request);
+        lesson.blog = await readBody<NonNullable<LessonDetailDto['blog']>>(request);
+        return reply(lesson);
+      }
+      if (action === 'video' && method === 'PUT') {
+        check(lesson.type === 'video', 400);
+        const { provider, providerValue } =
+          await readBody<NonNullable<LessonDetailDto['video']>>(request);
+        check(provider === 'youtube' || provider === 'vimeo', 400);
+        const video = extractEmbed(providerValue, provider);
+        check(video, 400);
+        lesson.video = { provider: video.provider, providerValue: video.providerValue };
         return reply(lesson);
       }
       if (action === 'test' && method === 'PUT') {

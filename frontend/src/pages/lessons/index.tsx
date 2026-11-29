@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/ErrorState';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CourseDto, LessonDetailDto, ModuleDto, MyTestSessionDto } from '@/types';
 import { BlogLessonViewer } from './_components/BlogLessonViewer';
+import { VideoLessonViewer } from './_components/VideoLessonViewer';
 
 export function LessonPage() {
   const { courseId, lessonId } = useParams<{ courseId: string; lessonId: string }>();
@@ -42,7 +43,7 @@ export function LessonPage() {
             : null;
         if (signal?.aborted) return;
         setLessons([
-          ...ordered.filter(({ type }) => type === 'blog'),
+          ...ordered.filter(({ type }) => type !== 'test'),
           ...ordered.filter(({ type }) => type === 'test'),
         ]);
         setLesson(detail.data);
@@ -112,18 +113,23 @@ export function LessonPage() {
             <span className="font-medium text-foreground">
               {lesson.type === 'test'
                 ? 'Quiz cuối khóa'
-                : `Bài ${index + 1}/${lessons.filter(({ type }) => type === 'blog').length}`}
+                : `Bài ${index + 1}/${lessons.filter(({ type }) => type !== 'test').length}`}
             </span>
           </li>
         </ol>
       </nav>
       <SectionHeader title={lesson.title} />
-      {lesson.type === 'blog' && (
+      {lesson.type !== 'test' && (
         <div className="space-y-6">
-          <BlogLessonViewer
-            content={lesson.blog?.content ?? ''}
-            structured={Boolean(course.chapterNumber)}
-          />
+          {lesson.type === 'video' ? (
+            <VideoLessonViewer video={lesson.video} />
+          ) : (
+            <BlogLessonViewer
+              content={lesson.blog?.content ?? ''}
+              structured={Boolean(course.chapterNumber)}
+              richText={lesson.blog?.richText}
+            />
+          )}
           {!isAuthor && (
             <Button
               variant={lesson.completed ? 'outline' : 'default'}

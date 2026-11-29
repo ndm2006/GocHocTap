@@ -10,6 +10,8 @@ import { ArrowLeft, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BlogLessonForm } from './_components/BlogLessonForm';
+import { VideoLessonForm } from './_components/VideoLessonForm';
+import { extractEmbed } from '@/lib/lesson-video';
 import { Input } from '@/components/ui/input';
 
 export function LessonEditorPage() {
@@ -23,7 +25,8 @@ export function LessonEditorPage() {
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const blogDataRef = useRef<string>('');
+  const blogDataRef = useRef({ content: '', richText: false });
+  const videoDataRef = useRef('');
 
   const fetchLesson = useCallback(async () => {
     if (!lessonId) return;
@@ -33,7 +36,11 @@ export function LessonEditorPage() {
       const res = await api.get<LessonDetailDto>(`/api/lessons/${lessonId}`);
       setLesson(res.data);
       setTitle(res.data.title);
-      blogDataRef.current = res.data.blog?.content || '';
+      blogDataRef.current = {
+        content: res.data.blog?.content ?? '',
+        richText: res.data.blog?.richText ?? false,
+      };
+      videoDataRef.current = res.data.video?.providerValue ?? '';
     } catch {
       setError('Không thể tải thông tin bài học.');
     } finally {
@@ -50,6 +57,11 @@ export function LessonEditorPage() {
 
   const handleSave = async () => {
     if (!lesson || !title.trim()) return;
+    const video = lesson.type === 'video' ? extractEmbed(videoDataRef.current) : null;
+    if (lesson.type === 'video' && !video) {
+      toast.error('Hãy nhập liên kết HTTPS hợp lệ của YouTube hoặc Vimeo.');
+      return;
+    }
     setIsSaving(true);
     try {
       // 1. Lưu tiêu đề bài học chung
@@ -57,21 +69,14 @@ export function LessonEditorPage() {
 
       // 2. Lưu nội dung chi tiết theo loại bài học
       if (lesson.type === 'blog') {
-        await api.put(`/api/lessons/${lesson.id}/blog`, {
-          content: blogDataRef.current,
+        await api.put(`/api/lessons/${lesson.id}/blog`, blogDataRef.current);
+      } else if (video) {
+        await api.put(`/api/lessons/${lesson.id}/video`, {
+          provider: video.provider,
+          providerValue: video.providerValue,
         });
       }
       toast.success('Đã lưu các thay đổi của bài học!');
-      setLesson((prev) => {
-        if (!prev) return null;
-        const updated = { ...prev, title: title.trim() };
-        if (prev.type === 'blog') {
-          updated.blog = {
-            content: blogDataRef.current,
-          };
-        }
-        return updated;
-      });
     } catch {
       toast.error('Lỗi khi lưu bài học.');
     } finally {
@@ -143,9 +148,19 @@ export function LessonEditorPage() {
         <div className="bg-card border rounded-xl shadow-sm p-6">
           {lesson.type === 'blog' && (
             <BlogLessonForm
+              key={lesson.id}
               lesson={lesson}
-              onChange={(html) => {
-                blogDataRef.current = html;
+              onChange={(content, richText) => {
+                blogDataRef.current = { content, richText };
+              }}
+            />
+          )}
+          {lesson.type === 'video' && (
+            <VideoLessonForm
+              key={lesson.id}
+              lesson={lesson}
+              onChange={(value) => {
+                videoDataRef.current = value;
               }}
             />
           )}

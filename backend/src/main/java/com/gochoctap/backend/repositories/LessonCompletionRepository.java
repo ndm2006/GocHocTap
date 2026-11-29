@@ -21,7 +21,7 @@ public interface LessonCompletionRepository
       "SELECT lc.id.lessonId FROM LessonCompletionEntity lc "
           + "WHERE lc.id.userId = :userId "
           + "AND lc.id.lessonId IN "
-          + "(SELECT l.id FROM LessonEntity l WHERE l.module.course.id = :courseId AND l.type = com.gochoctap.backend.entities.LessonType.BLOG)")
+          + "(SELECT l.id FROM LessonEntity l WHERE l.module.course.id = :courseId AND l.type <> com.gochoctap.backend.entities.LessonType.TEST)")
   List<Long> findCompletedLessonIdsByUserIdAndCourseId(
       @Param("userId") Long userId, @Param("courseId") Long courseId);
 
@@ -29,6 +29,6 @@ public interface LessonCompletionRepository
       "SELECT COUNT(lc) FROM LessonCompletionEntity lc "
           + "WHERE lc.id.userId = :userId "
           + "AND lc.id.lessonId IN "
-          + "(SELECT l.id FROM LessonEntity l WHERE l.module.course.id = :courseId AND l.type = com.gochoctap.backend.entities.LessonType.BLOG)")
+          + "(SELECT l.id FROM LessonEntity l WHERE l.module.course.id = :courseId AND l.type <> com.gochoctap.backend.entities.LessonType.TEST)")
   long countByUserIdAndCourseId(@Param("userId") Long userId, @Param("courseId") Long courseId);
 }

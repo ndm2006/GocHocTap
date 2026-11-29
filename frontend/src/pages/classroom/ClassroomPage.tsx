@@ -19,7 +19,7 @@ export function ClassroomPage() {
       try {
         const res = await api.get<ModuleDto[]>(`/api/courses/${courseId}/modules`);
         const lessons = res.data.flatMap((module) => module.lessons);
-        const firstLessonId = lessons.find(({ type }) => type === 'blog')?.id ?? lessons[0]?.id;
+        const firstLessonId = lessons.find(({ type }) => type !== 'test')?.id ?? lessons[0]?.id;
 
         if (firstLessonId) {
           navigate(ROUTES.LESSON(courseId, firstLessonId), { replace: true });

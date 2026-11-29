@@ -13,7 +13,15 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
-import { FileText, CheckSquare, CheckCircle2, Circle, BookOpen, ChevronRight } from 'lucide-react';
+import {
+  FileText,
+  CheckSquare,
+  CheckCircle2,
+  Circle,
+  BookOpen,
+  ChevronRight,
+  Video,
+} from 'lucide-react';
 
 interface ModuleSidebarProps {
   courseId: string;
@@ -122,7 +130,7 @@ export function ModuleSidebar({ courseId, visible, isAuthor = false }: ModuleSid
   // ── Data state ─────────────────────────────────────────────
   const quiz = modules.flatMap((module) => module.lessons).find(({ type }) => type === 'test');
   const totalLessons = modules.reduce(
-    (sum, m) => sum + m.lessons.filter((lesson) => lesson.type === 'blog').length,
+    (sum, m) => sum + m.lessons.filter((lesson) => lesson.type !== 'test').length,
     0,
   );
   const completedLessons = modules.reduce(
@@ -164,20 +172,20 @@ export function ModuleSidebar({ courseId, visible, isAuthor = false }: ModuleSid
                     {module.title}
                   </span>
                   <span className="text-xs text-muted-foreground ml-2">
-                    {module.lessons.filter(({ type }) => type === 'blog').length} bài học
+                    {module.lessons.filter(({ type }) => type !== 'test').length} bài học
                   </span>
                 </div>
               </div>
             </AccordionTrigger>
             <AccordionContent className="pb-4">
-              {!module.lessons.some(({ type }) => type === 'blog') ? (
+              {!module.lessons.some(({ type }) => type !== 'test') ? (
                 <p className="text-sm text-muted-foreground italic pl-10">
                   Chưa có bài học trong học phần này.
                 </p>
               ) : (
                 <div className="space-y-1">
                   {module.lessons
-                    .filter(({ type }) => type === 'blog')
+                    .filter(({ type }) => type !== 'test')
                     .map((lesson) => (
                       <LessonRow
                         key={lesson.id}
@@ -185,7 +193,7 @@ export function ModuleSidebar({ courseId, visible, isAuthor = false }: ModuleSid
                         onClick={() => {
                           navigate(ROUTES.LESSON(courseId, lesson.id));
                         }}
-                        showCompletion={!isAuthor && lesson.type === 'blog'}
+                        showCompletion={!isAuthor && lesson.type !== 'test'}
                       />
                     ))}
                 </div>
@@ -215,6 +223,7 @@ function SidebarHeading() {
 
 const lessonTypeConfig = {
   blog: { icon: FileText, label: 'Bài viết', color: 'text-emerald-500' },
+  video: { icon: Video, label: 'Bài video', color: 'text-sky-500' },
   test: { icon: CheckSquare, label: 'Quiz cuối khóa', color: 'text-amber-500' },
 } as const;
 

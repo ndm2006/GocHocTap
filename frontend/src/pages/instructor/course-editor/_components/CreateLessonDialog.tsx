@@ -93,7 +93,8 @@ export function CreateLessonDialog({
                 <SelectValue placeholder="Chọn loại bài học" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="blog">Bài học văn bản</SelectItem>
+                <SelectItem value="blog">Bài viết</SelectItem>
+                <SelectItem value="video">Bài video</SelectItem>
                 <SelectItem value="test">Quiz cuối khóa</SelectItem>
               </SelectContent>
             </Select>

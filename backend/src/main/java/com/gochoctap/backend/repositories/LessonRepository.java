@@ -14,7 +14,7 @@ public interface LessonRepository extends JpaRepository<LessonEntity, Long> {
   boolean existsByIdAndModuleId(Long id, Long moduleId);
 
   @Query(
-      "SELECT COUNT(l) FROM LessonEntity l WHERE l.module.course.id = :courseId AND l.type = com.gochoctap.backend.entities.LessonType.BLOG")
+      "SELECT COUNT(l) FROM LessonEntity l WHERE l.module.course.id = :courseId AND l.type <> com.gochoctap.backend.entities.LessonType.TEST")
   long countByModuleCourseId(Long courseId);
 
   int countByModuleId(Long moduleId);

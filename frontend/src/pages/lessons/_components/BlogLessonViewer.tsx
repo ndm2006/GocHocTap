@@ -1,3 +1,11 @@
+import { lazy, Suspense } from 'react';
+
+const RichTextViewer = lazy(() =>
+  import('@/components/rich-text-editor/RichTextViewer').then(({ RichTextViewer }) => ({
+    default: RichTextViewer,
+  })),
+);
+
 const sourceLink =
   /^\[(.+)\]\((https:\/\/fossbk-spec\.github\.io\/ktpmud-book\/[\w-]+(?:#[^\s)]*)?)\)$/;
 
@@ -11,10 +19,19 @@ function cells(row: string) {
 export function BlogLessonViewer({
   content,
   structured = false,
+  richText = false,
 }: {
   content: string;
   structured?: boolean;
+  richText?: boolean;
 }) {
+  if (richText) {
+    return (
+      <Suspense fallback={<p>Đang tải nội dung…</p>}>
+        <RichTextViewer htmlContent={content} emptyMessage="Bài học này chưa có nội dung." />
+      </Suspense>
+    );
+  }
   if (!structured)
     return <p className="whitespace-pre-wrap break-words leading-relaxed">{content}</p>;
 

@@ -9,5 +9,6 @@ public record LessonDetailResponse(
     LessonType type,
     Integer order,
     LessonBlogResponse blog,
+    LessonVideoResponse video,
     LessonTestResponse test,
     Boolean completed) {}
