@@ -37,7 +37,7 @@ public class AdminUserController {
       @RequestBody Map<String, String> body,
       @AuthenticationPrincipal OAuth2User principal) {
     String roleName = body.get("role");
-    adminUserService.updateUserRole(id, roleName);
+    adminUserService.updateUserRole(principal, id, roleName);
     return ResponseEntity.noContent().build();
   }
 }

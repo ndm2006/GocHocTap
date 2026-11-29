@@ -77,23 +77,20 @@ export const UserRoleTable = () => {
     try {
       await api.put(`/api/admin/users/${userId}/role`, { role: newRole });
       toast.success('Cập nhật quyền thành công.');
-      setUsers((prev) =>
-        prev.map((u) => {
-          if (u.id === userId) {
-            return { ...u, roles: [newRole] };
-          }
-          return u;
-        }),
-      );
-      if (userId === currentUserId && auth && auth.isAuthenticated) {
+      if (userId === currentUserId && auth?.isAuthenticated) {
         await auth.refreshUser();
+      } else {
+        await fetchUsers();
       }
     } catch (error) {
-      toast.error(
-        isAxiosError(error) && error.response?.status === 409
-          ? 'Hệ thống cần ít nhất một quản trị viên.'
-          : 'Lỗi khi cập nhật quyền.',
-      );
+      if (isAxiosError(error) && error.response?.status === 409) {
+        toast.error('Hãy cấp quyền quản trị cho một tài khoản khác trước khi đổi vai trò.');
+        await fetchUsers();
+      } else if (isAxiosError(error) && error.response?.status === 403 && auth?.isAuthenticated) {
+        await auth.refreshUser();
+      } else {
+        toast.error('Lỗi khi cập nhật quyền.');
+      }
     } finally {
       setChangingRole(false);
     }
@@ -177,7 +174,7 @@ export const UserRoleTable = () => {
                 <TableCell>
                   <Select
                     value={getHighestRole(user.roles)}
-                    disabled={changingRole}
+                    disabled={changingRole || user.lastAdministrator}
                     onValueChange={(value) => handleRoleChange(user.id, value)}
                   >
                     <SelectTrigger
@@ -192,6 +189,12 @@ export const UserRoleTable = () => {
                       <SelectItem value="admin">Quản trị viên</SelectItem>
                     </SelectContent>
                   </Select>
+                  {user.lastAdministrator && (
+                    <p className="mt-2 max-w-56 text-xs text-muted-foreground">
+                      Quản trị viên duy nhất. Hãy cấp quyền quản trị cho tài khoản khác trước khi
+                      đổi vai trò.
+                    </p>
+                  )}
                 </TableCell>
               </TableRow>
             ))}

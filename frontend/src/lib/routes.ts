@@ -13,6 +13,8 @@ export const ROUTES = {
   COURSES: '/courses',
   COURSE_DETAIL: (id: string) => `/courses/${id}`,
   ABOUT: '/about',
+  TERMS: '/terms',
+  PRIVACY: '/privacy',
   PROFILE: '/profile',
   ADMIN_DASHBOARD: '/admin',
   ADMIN_USERS: '/admin/users',

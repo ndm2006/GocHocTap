@@ -1,5 +1,6 @@
 package com.gochoctap.backend.services;
 
+import com.gochoctap.backend.common.AuthUtils;
 import com.gochoctap.backend.common.RoleConstants;
 import com.gochoctap.backend.dtos.AdminUserResponse;
 import com.gochoctap.backend.entities.Role;
@@ -13,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -43,20 +45,25 @@ public class AdminUserService {
     List<Long> ids = userIdsPage.getContent();
     List<User> users = userRepository.findAllByIdsWithRoles(ids);
 
+    boolean onlyOneAdministrator = userRoleRepository.countByIdRoleName(RoleConstants.ADMIN) == 1;
     // Sort to match the paginated order of userIdsPage
     List<AdminUserResponse> responses =
         ids.stream()
             .map(id -> users.stream().filter(u -> u.getId().equals(id)).findFirst().orElse(null))
             .filter(u -> u != null)
-            .map(AdminUserResponse::from)
+            .map(user -> AdminUserResponse.from(user, onlyOneAdministrator))
             .toList();
 
     return new PageImpl<>(responses, pageable, userIdsPage.getTotalElements());
   }
 
   @Transactional
-  public void updateUserRole(Long targetUserId, String roleName) {
+  public void updateUserRole(OAuth2User principal, Long targetUserId, String roleName) {
     roleRepository.findAdminForUpdate().orElseThrow();
+    Long actorId = AuthUtils.getCurrentUserId(principal, userRepository);
+    if (!userRoleRepository.existsByIdUserIdAndIdRoleName(actorId, RoleConstants.ADMIN)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+    }
     User user =
         userRepository
             .findById(targetUserId)

@@ -1,4 +1,5 @@
 import { useAuth } from '@/contexts/AuthContext';
+import { ROUTES } from '@/lib/routes';
 
 /**
  * Hằng số Permission bits — khớp với database `roles.permissions`.
@@ -40,4 +41,10 @@ export function usePermission(bit: bigint): boolean {
  */
 export function useIsInstructor(): boolean {
   return usePermission(PERMISSION.MANAGE_OWN_COURSES);
+}
+
+export function getRoleHome(permissions: bigint): string {
+  if (permissions & PERMISSION.ADMIN) return ROUTES.ADMIN_USERS;
+  if (permissions & PERMISSION.MANAGE_OWN_COURSES) return ROUTES.INSTRUCTOR_DASHBOARD;
+  return ROUTES.DASHBOARD;
 }

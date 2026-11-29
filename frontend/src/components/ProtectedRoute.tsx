@@ -1,6 +1,7 @@
 import { useAuth } from '@/contexts/AuthContext';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { ROUTES } from '@/lib/routes';
+import { getRoleHome } from '@/lib/permissions';
 
 /**
  * Route guard: chỉ cho user đã đăng nhập truy cập.
@@ -40,14 +41,7 @@ export function ProtectedRoute({ requiredPermission }: { requiredPermission?: bi
 
   // Kiểm tra quyền (nếu yêu cầu)
   if (requiredPermission && (auth.user.permissions & requiredPermission) !== requiredPermission) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center space-y-2">
-          <h1 className="text-2xl font-bold text-foreground">403 — Không có quyền</h1>
-          <p className="text-muted-foreground">Bạn không có quyền truy cập trang này.</p>
-        </div>
-      </div>
-    );
+    return <Navigate to={getRoleHome(auth.user.permissions)} replace />;
   }
 
   return <Outlet />;

@@ -14,6 +14,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { ROUTES } from '@/lib/routes';
 import { PERMISSION } from '@/lib/permissions';
 import { AboutPage } from '@/pages/about';
+import { PrivacyPage, TermsPage } from '@/pages/legal';
 import { ProfilePage } from '@/pages/profile';
 import { AdminDashboardPage } from '@/pages/admin';
 import { ClassroomPage } from '@/pages/classroom/ClassroomPage';
@@ -35,16 +36,22 @@ function App() {
                 <Route path={ROUTES.HOME} element={<Navigate to={ROUTES.COURSES} replace />} />
                 <Route path={ROUTES.COURSES} element={<CourseListPage />} />
                 <Route path={ROUTES.ABOUT} element={<AboutPage />} />
+                <Route path={ROUTES.TERMS} element={<TermsPage />} />
+                <Route path={ROUTES.PRIVACY} element={<PrivacyPage />} />
                 <Route path={ROUTES.COURSE_DETAIL(':id')} element={<CourseDetailPage />} />
               </Route>
               <Route element={<ProtectedRoute />}>
                 <Route element={<MainLayout />}>
                   <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
-                  <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
                   <Route path={ROUTES.CLASSROOM(':id')} element={<ClassroomPage />} />
                   <Route path={ROUTES.LESSON(':courseId', ':lessonId')} element={<LessonPage />} />
                   <Route path={ROUTES.TEST_TAKE(':testId')} element={<TestTakePage />} />
                   <Route path={ROUTES.TEST_RESULT(':sessionId')} element={<TestResultPage />} />
+                </Route>
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission={PERMISSION.ENROLL_COURSE} />}>
+                <Route element={<MainLayout />}>
+                  <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
                 </Route>
               </Route>
               <Route element={<ProtectedRoute requiredPermission={PERMISSION.ADMIN} />}>

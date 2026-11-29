@@ -2,6 +2,8 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Button } from '@/components/ui/button';
 import { BookOpen } from 'lucide-react';
 import { GocHocTap } from '@/components/GocHocTap';
+import { ROUTES } from '@/lib/routes';
+import { Link } from 'react-router-dom';
 
 export function OAuthLogin() {
   const isDemo = import.meta.env.DEV && import.meta.env.MODE === 'demo';
@@ -66,6 +68,19 @@ export function OAuthLogin() {
             </svg>
             Đăng nhập với Google
           </Button>
+        )}
+        {!isDemo && (
+          <p className="text-center text-sm text-muted-foreground">
+            Khi tiếp tục, bạn đồng ý với{' '}
+            <Link className="text-primary underline underline-offset-4" to={ROUTES.TERMS}>
+              Điều khoản sử dụng
+            </Link>
+            . Xem{' '}
+            <Link className="text-primary underline underline-offset-4" to={ROUTES.PRIVACY}>
+              Chính sách quyền riêng tư
+            </Link>{' '}
+            để biết Góc Học Tập sử dụng thông tin Google như thế nào.
+          </p>
         )}
       </CardContent>
     </Card>

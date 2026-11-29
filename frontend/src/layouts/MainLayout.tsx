@@ -120,9 +120,20 @@ export function MainLayout() {
           <div className="flex items-center gap-2 opacity-80">
             <GocHocTap withLogo className="text-lg font-semibold" />
           </div>
-          <Link to={ROUTES.ABOUT} className="text-sm text-muted-foreground hover:text-foreground">
-            Giới thiệu · Nhóm 57
-          </Link>
+          <nav
+            aria-label="Liên kết cuối trang"
+            className="flex flex-wrap justify-center gap-4 text-sm text-muted-foreground"
+          >
+            <Link to={ROUTES.ABOUT} className="hover:text-foreground">
+              Giới thiệu · Nhóm 57
+            </Link>
+            <Link to={ROUTES.TERMS} className="hover:text-foreground">
+              Điều khoản sử dụng
+            </Link>
+            <Link to={ROUTES.PRIVACY} className="hover:text-foreground">
+              Chính sách quyền riêng tư
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>

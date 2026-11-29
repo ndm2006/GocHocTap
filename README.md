@@ -83,7 +83,9 @@ Chạy `pnpm build`, chép nội dung `frontend/dist` vào `backend/src/main/res
 - Tạo khóa nháp, xuất bản, gửi yêu cầu ghi danh rồi thử từ chối và chấp nhận. Dùng thêm tài khoản giảng viên khác để thử quyền sửa khóa và xem bảng điểm.
 - Mở bài học, đánh dấu đã học, nộp quiz và tải lại **Khóa của tôi** để đối chiếu tiến độ và điểm.
 - Dùng tài khoản admin mở **Quản lý người dùng** và chuyển một học viên thành giảng viên. Quay lại tab của học viên hoặc tải lại. Menu giảng viên xuất hiện và vai trò vẫn giữ sau lần đăng nhập Google tiếp theo.
-- Với tài khoản học viên, mở `/admin/users` hoặc gọi `GET /api/admin/users`. Trang hiển thị thông báo không có quyền và API trả HTTP 403.
+- Với tài khoản học viên, mở `/admin/users` để kiểm tra ứng dụng tự chuyển về **Khóa của tôi**. Gọi trực tiếp `GET /api/admin/users` vẫn trả HTTP 403. Giảng viên mở cùng trang sẽ về bảng điều khiển giảng viên. Khách được chuyển đến trang đăng nhập.
+- Nếu chỉ có một quản trị viên, bảng người dùng khóa lựa chọn đổi vai trò của tài khoản đó. API cũng từ chối với HTTP 409. Để bàn giao, cấp quyền cho một tài khoản thứ hai và xác nhận tài khoản đó mở được bảng quản trị trước khi hạ quyền tài khoản cũ.
+- Đọc **Điều khoản sử dụng** (`/terms`) và **Chính sách quyền riêng tư** (`/privacy`) từ trang đăng nhập hoặc cuối trang. Khi triển khai trên tên miền công khai đã xác minh, điền URL của hai trang này và địa chỉ hỗ trợ trong Google Auth Platform, phần Branding.
 - Mở **Hồ sơ cá nhân**, đổi tên hiển thị và tên người dùng, rồi đăng nhập lại để kiểm tra dữ liệu đã lưu.
 
 ## Hướng phát triển

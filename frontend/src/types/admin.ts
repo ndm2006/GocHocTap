@@ -5,4 +5,5 @@ export interface AdminUserResponse {
   username: string;
   avatarUrl: string | null;
   roles: string[];
+  lastAdministrator: boolean;
 }

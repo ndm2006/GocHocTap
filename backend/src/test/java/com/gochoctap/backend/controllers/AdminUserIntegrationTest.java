@@ -69,6 +69,29 @@ class AdminUserIntegrationTest extends BaseIntegrationTest {
     mvc.perform(get("/api/users/me").with(session("teacher")))
         .andExpect(jsonPath("$.roles[0]").value("student"));
     changeRole("admin", "admin", "student").andExpect(status().isConflict());
+    changeRole("admin", "admin", "teacher").andExpect(status().isConflict());
+    mvc.perform(get("/api/users/me").with(session("admin")))
+        .andExpect(jsonPath("$.roles[0]").value("admin"));
+  }
+
+  @Test
+  void onlyAdministratorIsMarkedUntilAnotherAdministratorTakesOver() throws Exception {
+    signIn("admin");
+    signIn("student");
+    String filter = "$.content[?(@.email == 'admin@example.org')].lastAdministrator";
+    mvc.perform(get("/api/admin/users").with(session("admin")))
+        .andExpect(jsonPath(filter).value(org.hamcrest.Matchers.contains(true)));
+
+    changeRole("admin", "student", "admin").andExpect(status().isNoContent());
+    mvc.perform(get("/api/admin/users").with(session("admin")))
+        .andExpect(jsonPath(filter).value(org.hamcrest.Matchers.contains(false)));
+
+    changeRole("admin", "admin", "teacher").andExpect(status().isNoContent());
+    flushAndClear();
+    changeRole("admin", "student", "teacher").andExpect(status().isForbidden());
+    mvc.perform(get("/api/users/me").with(session("admin")))
+        .andExpect(jsonPath("$.roles[0]").value("teacher"));
+    changeRole("student", "student", "teacher").andExpect(status().isConflict());
   }
 
   @Test
