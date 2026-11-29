@@ -163,7 +163,9 @@ export const UserRoleTable = () => {
                     </div>
                   </div>
                 </TableCell>
-                <TableCell className="text-muted-foreground">{user.email}</TableCell>
+                <TableCell className="max-w-64 whitespace-normal text-muted-foreground [overflow-wrap:anywhere]">
+                  {user.email}
+                </TableCell>
                 <TableCell>
                   <div className="flex gap-1 flex-wrap">
                     {user.roles.map((r) => (
@@ -190,9 +192,9 @@ export const UserRoleTable = () => {
                     </SelectContent>
                   </Select>
                   {user.lastAdministrator && (
-                    <p className="mt-2 max-w-56 text-xs text-muted-foreground">
-                      Quản trị viên duy nhất. Hãy cấp quyền quản trị cho tài khoản khác trước khi
-                      đổi vai trò.
+                    <p className="mt-2 max-w-44 text-xs whitespace-normal text-muted-foreground">
+                      <span className="block">Quản trị viên duy nhất.</span>
+                      Cấp quyền cho admin khác trước khi đổi vai trò.
                     </p>
                   )}
                 </TableCell>
