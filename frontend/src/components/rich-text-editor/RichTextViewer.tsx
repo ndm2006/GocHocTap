@@ -107,6 +107,10 @@ export function RichTextViewer({ htmlContent, className, emptyMessage }: RichTex
         .rich-text-viewer-wrapper math-field::part(menu-toggle) {
           display: none !important;
         }
+        /* BlockNote can select a math node when the lesson is clicked. */
+        .rich-text-viewer-wrapper .bn-block-content[data-content-type="mathBlock"] > * {
+          outline: none;
+        }
         /* Ngăn click vào công thức toán học khi đang ở chế độ xem */
         .rich-text-viewer-wrapper math-field {
           pointer-events: none;
