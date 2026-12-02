@@ -4,7 +4,7 @@ Góc Học Tập là hệ thống quản lý học tập cho lớp học nhỏ. 
 
 ## Nhóm 57
 
-Trường Điện - Điện tử, Đại học Bách khoa Hà Nội · Môn Kỹ thuật phần mềm ứng dụng · Mã lớp 173820.
+Trường Điện - Điện tử, Đại học Bách khoa Hà Nội. Học phần Kỹ thuật phần mềm ứng dụng (ET3260), lớp 173820.
 
 Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 
@@ -26,26 +26,32 @@ Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 9. Tải và quản lý tệp
 10. Thông báo khóa học
 
-## Chạy riêng frontend với dữ liệu mẫu
+## Chạy thử nhanh với dữ liệu mẫu
 
-Cần Node.js 24, pnpm 10 và bản checkout của dự án. Từ thư mục gốc, chạy:
+Cài Git, Node.js 24 và pnpm 10. Chế độ này dùng dữ liệu mẫu, chạy độc lập với Java, PostgreSQL, Docker và Google OAuth. Mở terminal rồi chạy:
 
 ```sh
+git clone https://github.com/ndm2006/GocHocTap.git
+cd GocHocTap
 cd frontend
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Mở [danh mục mẫu](http://localhost:5174/courses) để xem 12 khóa và ảnh bìa. Mở trang **Đăng nhập** rồi chọn **Vào vai học viên** hoặc **Vào vai giảng viên**. Bạn có thể sửa hồ sơ mẫu trong menu tài khoản. Học viên mẫu đã có một khóa được duyệt và một yêu cầu chờ duyệt. Đăng xuất để đổi vai trò.
+Giữ terminal chạy và mở [danh mục mẫu](http://localhost:5174/courses). Nếu cổng 5174 đang bận, chạy `pnpm dev --port 5175` và mở [danh mục ở cổng 5175](http://localhost:5175/courses).
 
-Vite đọc dữ liệu mẫu Flyway từ mã nguồn và phục vụ API mô phỏng trong bộ nhớ. Chế độ này chạy được khi cả Spring Boot và PostgreSQL đều tắt. Khởi động lại Vite sẽ đặt lại dữ liệu mẫu. Có thể dùng `pnpm dev:demo` tương đương `pnpm dev`.
+1. Xem danh mục 12 khóa Kỹ thuật phần mềm ứng dụng. Vào **Đăng nhập** và chọn **Vào vai học viên**.
+2. Trong **Khóa của tôi**, mở khóa đã được duyệt, đánh dấu một bài đã học và thử nộp bài trắc nghiệm cuối khóa. Học viên mẫu cũng có sẵn một yêu cầu đang chờ duyệt.
+3. Đăng xuất và chọn **Vào vai giảng viên**. Từ danh mục, mở khóa ứng với chương 2, vào **Quản lý khóa học** và duyệt ở mục **Yêu cầu ghi danh**. Đổi lại vai học viên để kiểm tra quyền mở nội dung.
+
+Vite đọc dữ liệu mẫu Flyway từ mã nguồn và phục vụ API mô phỏng trong bộ nhớ. Bấm `Ctrl+C` để dừng. Khởi động lại Vite sẽ đặt lại dữ liệu mẫu. `pnpm dev:demo` chạy cùng chế độ với `pnpm dev`.
 
 ## Chạy backend, DB và frontend thật
 
 Cần thêm Java 21, PostgreSQL 18 và Google OAuth client loại **Web application**. Cài Docker Compose nếu muốn dùng Compose để chạy riêng DB.
 
-1. Sao chép `.env.example` thành `.env` ở thư mục gốc. Điền biến PostgreSQL và Google OAuth. Điền `ADMIN_EMAILS` và `TEACHER_EMAILS` bằng email Google, phân cách bằng dấu phẩy nếu có nhiều địa chỉ. Tài khoản mới ngoài hai danh sách mặc định là học viên.
-2. Đăng ký callback `http://localhost:5173/login/oauth2/code/google` trong Google Cloud Console. Nếu đổi `FRONTEND_PORT`, dùng cổng tương ứng trong callback.
+1. Sao chép `.env.example` thành `.env` ở thư mục gốc bằng `cp .env.example .env` trên macOS/Linux hoặc `Copy-Item .env.example .env` trong PowerShell. Điền `POSTGRES_USER`, `POSTGRES_PASSWORD`, `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET`. Điền `ADMIN_EMAILS` và `TEACHER_EMAILS` bằng email Google, phân cách bằng dấu phẩy nếu có nhiều địa chỉ. Tài khoản mới ngoài hai danh sách mặc định là học viên.
+2. Đăng ký callback `http://localhost:5173/login/oauth2/code/google` vào danh sách URI chuyển hướng được phép trong Google Cloud Console. Nếu đổi `FRONTEND_PORT`, dùng cổng tương ứng trong callback. Nếu ứng dụng OAuth ở chế độ thử nghiệm, thêm các tài khoản dùng để kiểm tra vào danh sách người dùng thử nghiệm.
 3. Chạy riêng PostgreSQL từ thư mục gốc. Có thể dùng PostgreSQL cài sẵn với database `gochoctap` và thông tin kết nối tương ứng trong `.env`.
 
    ```sh
@@ -86,13 +92,13 @@ Mỗi khóa có mục tiêu, phần lý thuyết, tình huống, thực hành, c
 ### Đóng gói
 
 1. Trong `frontend`, chạy `pnpm install --frozen-lockfile` và `pnpm build`.
-2. Chép nội dung `frontend/dist` vào `backend/src/main/resources/static`. Trong `backend`, chạy `./mvnw clean package` hoặc `.\\mvnw.cmd clean package` trên Windows để đóng gói giao diện cùng JAR. Bộ kiểm thử mặc định dùng Docker.
+2. Chép nội dung `frontend/dist` vào `backend/src/main/resources/static`. Trong `backend`, chạy `./mvnw clean package` hoặc `.\mvnw.cmd clean package` trên Windows để đóng gói giao diện cùng JAR. Bộ kiểm thử mặc định dùng Docker.
 3. Từ thư mục gốc, chạy `docker compose -f docker-compose.prod.yml up --build -d`. Đăng ký callback HTTPS tương ứng với địa chỉ triển khai.
 
 ## Kiểm tra
 
 - Frontend chạy `pnpm lint`, `pnpm format:check` và `pnpm build`.
-- Backend chạy `./mvnw spotless:check verify` với Docker để Testcontainers khởi tạo PostgreSQL 18. Chạy `.\\mvnw.cmd spotless:check verify` trên Windows.
+- Backend chạy `./mvnw spotless:check verify` với Docker để Testcontainers khởi tạo PostgreSQL 18. Chạy `.\mvnw.cmd spotless:check verify` trên Windows.
 - Thử Google bằng hai phiên trình duyệt riêng. Giảng viên vào trang quản lý, học viên vào **Khóa của tôi**.
 - Tạo khóa nháp, xuất bản, gửi yêu cầu ghi danh rồi thử từ chối và chấp nhận. Dùng thêm tài khoản giảng viên khác để thử quyền sửa khóa và xem bảng điểm.
 - Mở bài học, đánh dấu đã học, nộp quiz và tải lại **Khóa của tôi** để đối chiếu tiến độ và điểm. Chủ khóa xem trạng thái, thời gian và chi tiết từng câu trong bảng điểm quiz. Bài nộp trước migration vẫn hiển thị điểm đã lưu. Chi tiết đáp án được lưu từ các lượt nộp mới.
@@ -125,5 +131,5 @@ Chủ khóa đăng, sửa hoặc xóa thông báo trong **Bảng tin khóa học
 ## Tài liệu bàn giao
 
 - [Kế hoạch và tiêu chí nghiệm thu](docs/ke-hoach.md)
-- [Báo cáo kỹ thuật (PDF)](docs/bao-cao.pdf) · [Bản chỉnh sửa](docs/bao-cao.html)
-- [Slide trình bày (PDF)](docs/slide.pdf) · [Bản chỉnh sửa](docs/slide.html)
+- [Báo cáo cuối kỳ (Word)](docs/bao-cao.docx)
+- [Slide trình bày (PowerPoint)](docs/slide.pptx) · [Bản PDF](docs/slide.pdf)

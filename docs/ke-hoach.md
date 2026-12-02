@@ -1,6 +1,6 @@
 # Kế hoạch và phạm vi Góc Học Tập
 
-Trường Điện - Điện tử, Đại học Bách khoa Hà Nội · Môn Kỹ thuật phần mềm ứng dụng · Mã lớp 173820.
+Trường Điện - Điện tử, Đại học Bách khoa Hà Nội. Học phần Kỹ thuật phần mềm ứng dụng (ET3260), lớp 173820.
 
 Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 
