@@ -9,7 +9,7 @@ Góc Học Tập giúp giảng viên tổ chức học liệu, duyệt quyền v
 | Bản đầy đủ | [Mở bản đầy đủ](https://gochoctap-he-thong.field-halibut.workers.dev/login) | Chọn **Tiếp tục với tư cách khách** hoặc **Đăng nhập với Google**. Tài khoản lưu dữ liệu qua Spring Boot và PostgreSQL. |
 | Bản demo đổi vai | [Mở trang chọn vai](https://gochoctap-lms.field-halibut.workers.dev/login) · [Xem danh mục mẫu](https://gochoctap-lms.field-halibut.workers.dev/courses) | Thử vai học viên, giảng viên và quản trị viên. Các thao tác ghi vào dữ liệu mẫu của phiên demo. |
 
-**Tình trạng kiểm tra ngày 08/12/2026.** Hai địa chỉ công khai phản hồi và mỗi danh mục trả 12 khóa, gồm 11 khóa mở và một khóa cần duyệt. Điểm vào đăng nhập của bản đầy đủ chuyển hướng đến Google với callback công khai. Hai trang vẫn phục vụ giao diện có mục **Lớp theo dõi**. Thay đổi **mỗi khóa là một lớp** đã có trên GitHub từ commit [`4e91d87`](https://github.com/ndm2006/GocHocTap/commit/4e91d8780b2d60eaaf4d829107b7628127fff626) và cần được triển khai lên Cloudflare cùng backend để dùng trên web công khai.
+**Tình trạng kiểm tra ngày 08/12/2026.** Hai bản Cloudflare đã được cập nhật theo mô hình mỗi khóa là một lớp. Bảng điều khiển giảng viên theo dõi tiến độ trực tiếp theo khóa. Mỗi danh mục có 12 khóa, gồm 11 khóa mở và một khóa cần duyệt. Điểm vào đăng nhập của bản đầy đủ chuyển hướng đến Google với callback công khai.
 
 Bản đầy đủ dùng Cloudflare Worker để phân phối giao diện và chuyển API, OAuth đến Spring Boot qua Cloudflare Quick Tunnel. Backend và PostgreSQL nằm trên máy chủ nguồn. Khi máy chủ hoặc đường hầm gặp sự cố, trang có thể vẫn mở trong khi API và đăng nhập gián đoạn. Bản demo chạy riêng bằng Cloudflare Worker và Durable Object.
 

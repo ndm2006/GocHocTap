@@ -15,7 +15,7 @@ Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 
 - [Bản đầy đủ công khai](https://gochoctap-he-thong.field-halibut.workers.dev/login) dùng để thử khách, đăng nhập Google, dữ liệu đã lưu và đồng bộ tiến độ. Quyền giảng viên và quản trị viên do hệ thống cấp.
 - [Bản demo đổi vai](https://gochoctap-lms.field-halibut.workers.dev/login) dùng để thử luồng ghi danh và duyệt, giao diện quản lý, bài nộp và phân quyền với dữ liệu mẫu.
-- Xem [tình trạng triển khai trong README](../README.md#mở-hệ-thống-trên-cloudflare) trước khi nghiệm thu. Các tiêu chí dưới đây mô tả mã nguồn bàn giao, gồm mô hình mỗi khóa tương ứng một lớp. Để xác nhận tiêu chí này trên Cloudflare, cần triển khai đúng phiên bản frontend và backend.
+- Xem [tình trạng triển khai trong README](../README.md#mở-hệ-thống-trên-cloudflare) trước khi nghiệm thu. Hai bản Cloudflare áp dụng mô hình mỗi khóa tương ứng một lớp. Khi nghiệm thu, chọn khóa giảng viên phụ trách để xem tiến độ và học viên của khóa.
 - [Hướng dẫn vận hành](van-hanh.md) dành cho người bảo trì cần cấu hình lại hệ thống hoặc chạy môi trường phát triển.
 
 ## Phạm vi hiện tại
