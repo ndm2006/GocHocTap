@@ -1,6 +1,6 @@
-# Góc Học Tập
+# Góc Học Tập – Hệ thống quản lý học tập trực tuyến cho các lớp học do giảng viên tổ chức
 
-Góc Học Tập là hệ thống quản lý học tập cho lớp học nhỏ. Frontend dùng React, TypeScript và Vite. Backend dùng Java 21, Spring Boot và PostgreSQL, với Flyway quản lý schema. API backend đi qua các lớp controller → service → repository.
+Mỗi khóa học trên Góc Học Tập là một lớp học trực tuyến có giảng viên phụ trách, học liệu, quy tắc vào học và báo cáo tiến độ riêng. Frontend dùng React, TypeScript và Vite. Backend dùng Java 21, Spring Boot và PostgreSQL, với Flyway quản lý schema. API backend đi qua các lớp controller → service → repository.
 
 ## Nhóm 57
 
@@ -20,8 +20,8 @@ Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 3. Học công khai hoặc ghi danh có duyệt theo cài đặt từng khóa
 4. Chương và bài học
 5. Quiz và lưu kết quả
-6. Tiến độ học
-7. Quản trị và hồ sơ nâng cao
+6. Tiến độ học và báo cáo của từng khóa
+7. Quản trị, nhật ký phân quyền và hồ sơ
 8. Soạn nội dung nâng cao
 9. Tải và quản lý tệp
 10. Thông báo khóa học
@@ -60,7 +60,7 @@ pnpm dev:cloudflare
 
 Worker phục vụ giao diện từ `dist` và xử lý `/api/*`. Durable Object lưu các thay đổi khi chuyển vai hoặc tải lại trang. Giới hạn tải lên trên bản public là 128 KB mỗi tệp.
 
-Với tài khoản Cloudflare đã cấp quyền Workers, chạy `pnpm exec wrangler login` rồi `pnpm deploy:cloudflare`. Có thể thử triển khai tạm thời sau bước build bằng `pnpm exec wrangler deploy --temporary`. Cloudflare duy trì bản tạm trong 60 phút để chủ tài khoản xác nhận quyền sở hữu.
+Với tài khoản Cloudflare đã cấp quyền Workers, chạy `pnpm exec wrangler login` rồi `pnpm deploy:cloudflare`. Có thể thử triển khai tạm thời sau bước build bằng `pnpm exec wrangler deploy --temporary`.
 
 ### Quyền vào học
 
@@ -99,11 +99,12 @@ Danh mục mẫu dùng `frontend/sample-catalog.ts`. Lệnh `node frontend/scrip
 
 Compose dùng volume riêng cho `gochoctap-dev` và `gochoctap-prod`. Dùng database `gochoctap` cho bộ migration của dự án này.
 
-### Quản lý lớp và đồng bộ tiến độ
+### Báo cáo khóa học và đồng bộ tiến độ
 
-- Trong **Bảng điều khiển giảng viên**, chọn khóa, tạo một lớp và thêm học viên qua email Google đã đăng ký. Với khóa cần duyệt, giảng viên duyệt quyền vào khóa trước khi thêm vào lớp. Mỗi giảng viên quản lý các khóa mình sở hữu. Các lớp thuộc cùng khóa dùng chung nội dung, trạng thái hoàn thành bài và điểm quiz của học viên.
-- Báo cáo từng lớp và màn hình bài học nghe sự kiện SSE cùng nguồn. Spring Boot phát sự kiện sau khi PostgreSQL ghi thành công. Giao diện kiểm tra lại mỗi 5 giây khi màn hình đang mở để khôi phục sau mất kết nối. Trên triển khai nhiều bản sao backend, dữ liệu vẫn đồng bộ qua lần kiểm tra lại. Sự kiện SSE tức thời được phát trong từng bản sao.
-- Chuông trong ứng dụng nhận thông báo của khóa đang học và kết quả duyệt ghi danh. Khóa công khai gửi thông báo tới học viên đã lưu tiến độ, nộp quiz hoặc được thêm vào lớp. Thông báo ngoài trình duyệt cần cấu hình Web Push riêng.
+- Trong **Bảng điều khiển giảng viên**, chọn khóa để xem người học, số bài hoàn thành, điểm quiz và hoạt động gần nhất. Với khóa cần duyệt, danh sách báo cáo lấy từ lượt ghi danh đã được giảng viên chấp nhận. Với khóa mở, báo cáo ghi nhận cả người dùng đã lưu hoạt động bằng tài khoản.
+- Màn hình bài học và báo cáo khóa lấy dữ liệu từ cùng API. Spring Boot phát sự kiện SSE sau khi PostgreSQL ghi thành công đối với tiến độ bài học. Giao diện tải lại khoảng mỗi 5 giây khi tab đang hiển thị, kể cả khi đường truyền công khai dùng Quick Tunnel.
+- Chuông trong ứng dụng nhận thông báo về khóa đang học và kết quả duyệt ghi danh. Khóa công khai gửi thông báo tới học viên đã ghi danh hoặc đã lưu bài hoàn thành, nộp quiz hay nộp thực hành. Web Push cần cấu hình riêng.
+- Cơ sở dữ liệu đã triển khai có thể còn bảng nhóm lớp từ các migration cũ. Bản hiện tại chỉ đọc dữ liệu cấp khóa, ghi danh và hoạt động. Các migration cũ được giữ để Flyway kiểm tra lịch sử.
 - Màn hình **Quản trị** có biểu đồ hoạt động bốn tuần, danh mục, phân quyền và lịch sử đổi vai trò. Các số liệu đọc từ PostgreSQL.
 
 | Thao tác | Frontend mẫu (5174) | Cả hệ thống (5173) |
@@ -119,15 +120,13 @@ Compose dùng volume riêng cho `gochoctap-dev` và `gochoctap-prod`. Dùng data
 
 ### Dữ liệu mẫu
 
-Bản kết nối backend cài sẵn hai khóa công khai **Quản lý chi tiêu bằng bảng tính** và **Làm quen với HTML và trang web**. Hai khóa dùng ví dụ và bài tập tự soạn, có liên kết tới LibreOffice, OpenStax và MDN. Flyway gán quyền sở hữu cho giảng viên đầu tiên đã cấu hình khi tìm thấy tài khoản đó, hoặc gán cho hồ sơ danh mục của nhóm. Bài cuối mỗi khóa có chỗ nộp sản phẩm phải đăng nhập và có phản hồi giảng viên nếu khóa thuộc giảng viên.
+Danh mục hiện tại có 12 khóa kỹ năng học tập, dữ liệu và công cụ số. 11 khóa mở công khai, riêng **Thực hành lập ngân sách tháng** cần giảng viên duyệt. Hai khóa **Quản lý chi tiêu bằng bảng tính** và **Làm quen với HTML và trang web** có bài thực hành chuyên sâu, tài liệu tham khảo công khai và quiz luyện tập. Học viên có tài khoản có thể gửi sản phẩm ở bài được bật chức năng. Giảng viên sở hữu khóa xem bài nộp và phản hồi.
 
-Flyway cập nhật 12 khóa theo chương 1–12 của [giáo trình Kỹ thuật phần mềm ứng dụng](https://fossbk-spec.github.io/ktpmud-book/syllabus), do LivingBook (fossbk-spec) công bố. Chương 0 là phần dẫn nhập. Bản công khai ghi bản quyền © 2026. Góc Học Tập dùng bài giảng diễn giải, ví dụ tự biên soạn và liên kết trực tiếp tới từng phần của giáo trình.
-
-Mỗi khóa có mục tiêu, phần lý thuyết, tình huống, thực hành, câu hỏi tự kiểm tra và tài liệu đọc thêm. Giáo trình chứa thêm sơ đồ, mã và bài tập chi tiết. Migration giữ nguyên ID của các bài ôn tập và quiz đã có để bảo toàn tiến độ và điểm. Danh mục bản đầy đủ có ba nhóm khóa mẫu do Giảng viên A, B và C phụ trách. Các hồ sơ mẫu dùng để hiển thị trước khi giảng viên thật đăng nhập và tiếp nhận nhóm khóa.
+Bản đầy đủ chia danh mục mặc định cho ba giảng viên A, B và C, mỗi người phụ trách bốn khóa. Bản demo giữ ba vai mẫu để trình diễn thao tác và dùng dữ liệu riêng.
 
 ### Ảnh bìa và tài liệu
 
-- Trong **Quản lý khóa học**, giảng viên tải hoặc thay ảnh bìa cho cả khóa. Dùng **Dùng bìa mặc định** để gỡ ảnh đã tải. Khóa mới có chung một mẫu bìa. Các khóa giáo trình có mẫu theo chương. Ảnh bìa của khóa đã xuất bản hiển thị trong danh mục công khai.
+- Trong **Quản lý khóa học**, giảng viên tải hoặc thay ảnh bìa cho cả khóa. Dùng **Dùng bìa mặc định** để gỡ ảnh đã tải. Khóa mới có chung một mẫu bìa. Ảnh bìa của khóa đã xuất bản hiển thị trong danh mục công khai.
 - Giảng viên thêm hoặc gỡ tệp ở mục **Tài liệu đính kèm** trong trang quản lý khóa hoặc trang chỉnh sửa bài học. Học viên tải tài liệu khi có quyền xem khóa đã xuất bản. Tài liệu trong khóa công khai mở cho khách.
 - Ảnh bìa nhận PNG, JPEG, WebP và GIF tối đa 5 MB. Tài liệu nhận thêm PDF, TXT và ZIP tối đa 50 MB. Backend dùng Apache Tika để đối chiếu nội dung với đuôi tệp.
 - Cấu hình `UPLOAD_DIR` trong `.env` nếu muốn đổi nơi lưu, mặc định là `./uploads` tính từ thư mục chạy Java. Giữ thư mục này ngoài thư mục phục vụ web. Docker Compose production gắn volume `uploads` tại `/app/uploads`. Sao lưu cả volume tệp và PostgreSQL khi di chuyển hệ thống.
@@ -151,13 +150,13 @@ Mỗi khóa có mục tiêu, phần lý thuyết, tình huống, thực hành, c
 - Đọc **Điều khoản dịch vụ** (`/terms`) và **Chính sách quyền riêng tư** (`/privacy`) từ trang đăng nhập hoặc cuối trang. Trang đăng nhập hiển thị hai liên kết ngay dưới nút đăng nhập bằng Google. Khi triển khai trên tên miền công khai đã xác minh, điền URL của hai trang này và địa chỉ hỗ trợ trong Google Auth Platform, phần Branding.
 - Mở **Hồ sơ cá nhân**, đổi tên hiển thị và tên người dùng, rồi đăng nhập lại để kiểm tra dữ liệu đã lưu.
 
-- **Soạn nội dung nâng cao (8).** Giảng viên tạo bài viết định dạng bằng BlockNote hoặc chọn bài video YouTube/Vimeo. Gõ `/` trong bài viết để thêm công thức MathLive hoặc khối mã. Bài giáo trình hiện có giữ nguyên cách hiển thị cho đến khi giảng viên chủ động chuyển định dạng. Nội dung HTML được lọc trước khi lưu, và video được tính vào tiến độ như bài đọc.
+- **Soạn nội dung nâng cao (8).** Giảng viên tạo bài viết định dạng bằng BlockNote hoặc chọn bài video YouTube/Vimeo. Gõ `/` trong bài viết để thêm công thức MathLive hoặc khối mã. Nội dung HTML được lọc trước khi lưu, và video được tính vào tiến độ như bài đọc.
 
-- **Tải và quản lý tệp (9).** Chủ khóa quản lý ảnh bìa và tài liệu. API kiểm tra quyền sở hữu khi ghi và kiểm tra ghi danh khi đọc tài liệu.
+- **Tải và quản lý tệp (9).** Chủ khóa quản lý ảnh bìa và tài liệu. API kiểm tra quyền sở hữu khi ghi và kiểm tra chính sách truy cập của khóa khi đọc tài liệu.
 
 ### Thông báo khóa học (10)
 
-Chủ khóa đăng, sửa hoặc xóa thông báo trong **Bảng tin khóa học**. Học viên đã duyệt nhận tin mới và nhắc bài mới khi giảng viên lưu bài đọc/video có nội dung hoặc thêm câu hỏi đầu tiên cho quiz mới trên khóa đã xuất bản. Kết quả duyệt hoặc từ chối ghi danh chỉ gửi cho người đã yêu cầu. Các thông báo cá nhân xuất hiện ở chuông trên thanh điều hướng. Demo frontend chỉ mô phỏng thông báo trong ứng dụng.
+Chủ khóa đăng, sửa hoặc xóa thông báo trong **Bảng tin khóa học**. Người học đủ điều kiện nhận tin mới và nhắc bài mới khi giảng viên lưu bài đọc/video có nội dung hoặc thêm câu hỏi đầu tiên cho quiz mới trên khóa đã xuất bản. Kết quả duyệt hoặc từ chối ghi danh chỉ gửi cho người đã yêu cầu. Các thông báo cá nhân xuất hiện ở chuông trên thanh điều hướng. Demo frontend chỉ mô phỏng thông báo trong ứng dụng.
 
 #### Bật Web Push
 
@@ -174,5 +173,5 @@ Chủ khóa đăng, sửa hoặc xóa thông báo trong **Bảng tin khóa học
 ## Tài liệu bàn giao
 
 - [Kế hoạch và tiêu chí nghiệm thu](docs/ke-hoach.md)
-- [Báo cáo cuối kỳ (Word)](docs/bao-cao.docx)
-- [Slide trình bày (PowerPoint)](docs/slide.pptx) · [Bản PDF](docs/slide.pdf)
+- [Báo cáo cuối kỳ (Word)](docs/N57_57_Nguy%C3%AA%CC%83n%20%C4%90%C6%B0%CC%81c%20M%C6%B0%C6%A1%CC%80i_69_Nguy%C3%AA%CC%83n%20%C4%90%C6%B0%CC%81c%20L%C6%B0%C6%A1ng_baocaock.docx)
+- [Sơ đồ thiết kế (SVG)](docs/so-do/)

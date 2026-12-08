@@ -83,8 +83,10 @@ public class NotificationRepository {
         FROM courses c JOIN LATERAL (
           SELECT e.user_id FROM enrollments e WHERE e.course_id = c.id
           UNION
-          SELECT sm.user_id FROM class_sections cs JOIN class_section_members sm ON sm.section_id = cs.id
-          WHERE cs.course_id = c.id AND NOT c.requires_approval
+          SELECT p.user_id
+          FROM modules m JOIN lessons l ON l.module_id = m.id
+          JOIN practice_submissions p ON p.lesson_id = l.id
+          WHERE m.course_id = c.id AND NOT c.requires_approval
           UNION
           SELECT lc.user_id
           FROM modules m JOIN lessons l ON l.module_id = m.id

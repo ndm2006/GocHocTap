@@ -12,7 +12,6 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { CourseDto } from '@/types';
 import { isDemo } from '@/lib/demo';
-import { toast } from 'sonner';
 
 interface Learner {
   id: string;
@@ -28,7 +27,6 @@ interface Report {
   lessons: { id: string; title: string; count: number }[];
   learners: Learner[];
   quizId: string | null;
-  sections?: { id: string; title: string }[];
 }
 
 const formatDate = (date: string | null) =>
@@ -42,13 +40,8 @@ export function CourseReport({ courseId }: { courseId: string }) {
   const [report, setReport] = useState<Report>();
   const [error, setError] = useState(false);
   const [query, setQuery] = useState('');
-  const [section, setSection] = useState('');
-  const [newSection, setNewSection] = useState('');
-  const [email, setEmail] = useState('');
   const [status, setStatus] = useState('');
   const [lessonFilter, setLessonFilter] = useState('');
-  const [refreshKey, setRefreshKey] = useState(0);
-  const [saving, setSaving] = useState(false);
   const [learner, setLearner] = useState<Learner>();
 
   useEffect(() => {
@@ -60,7 +53,6 @@ export function CourseReport({ courseId }: { courseId: string }) {
       try {
         const { data } = await api.get<Report>('/api/courses/' + courseId + '/report', {
           signal: request.signal,
-          params: { section: section || undefined },
         });
         if (!request.signal.aborted) {
           setReport(data);
@@ -85,13 +77,12 @@ export function CourseReport({ courseId }: { courseId: string }) {
       updates?.close();
       document.removeEventListener('visibilitychange', load);
     };
-  }, [courseId, section, refreshKey]);
+  }, [courseId]);
 
   if (error) return <p role="alert">Không thể tải báo cáo khóa học.</p>;
   if (!report) return <Skeleton className="h-60 w-full" aria-label="Đang tải báo cáo" />;
 
-  const { course, lessons, learners, pending, quizId, sections = [] } = report;
-  const sectionName = sections.find(({ id }) => id === section)?.title;
+  const { course, lessons, learners, pending, quizId } = report;
   const done = learners.filter(
     ({ lessonIds }) => lessons.length > 0 && lessonIds.length === lessons.length,
   );
@@ -122,109 +113,11 @@ export function CourseReport({ courseId }: { courseId: string }) {
   );
   const currentLearner = learners.find(({ id }) => id === learner?.id);
 
-  async function changeSection(event: React.FormEvent, create: boolean) {
-    event.preventDefault();
-    setSaving(true);
-    try {
-      if (create) {
-        const { data } = await api.post<{ id: string }>('/api/courses/' + courseId + '/sections', {
-          title: newSection.trim(),
-        });
-        setNewSection('');
-        setSection(data.id);
-        toast.success('Đã tạo lớp.');
-      } else {
-        await api.post('/api/courses/' + courseId + '/sections/' + section + '/members', {
-          email: email.trim(),
-        });
-        setEmail('');
-        toast.success('Đã thêm học viên vào lớp.');
-      }
-      setRefreshKey((value) => value + 1);
-    } catch {
-      toast.error(
-        create
-          ? 'Không thể tạo lớp. Kiểm tra tên có bị trùng không.'
-          : 'Kiểm tra email học viên và quyền vào khóa.',
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function removeFromSection(userId: string) {
-    setSaving(true);
-    try {
-      await api.delete('/api/courses/' + courseId + '/sections/' + section + '/members/' + userId);
-      setLearner(undefined);
-      setRefreshKey((value) => value + 1);
-      toast.success('Đã gỡ học viên khỏi lớp.');
-    } catch {
-      toast.error('Không thể gỡ học viên khỏi lớp.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return (
     <div className="space-y-5">
-      <section className="grid items-end gap-3 rounded-xl border bg-card p-4 lg:grid-cols-3">
-        <label className="grid gap-1.5 text-sm font-medium">
-          Lớp theo dõi
-          <select
-            className="h-9 rounded-md border bg-background px-2"
-            value={section}
-            onChange={(event) => setSection(event.target.value)}
-          >
-            <option value="">Toàn bộ khóa học</option>
-            {sections.map(({ id, title }) => (
-              <option key={id} value={id}>
-                {title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <form
-          className="flex items-end gap-2"
-          onSubmit={(event) => void changeSection(event, true)}
-        >
-          <label className="grid min-w-0 flex-1 gap-1.5 text-sm font-medium">
-            Tên lớp mới
-            <Input
-              value={newSection}
-              onChange={(event) => setNewSection(event.target.value)}
-              maxLength={120}
-              required
-            />
-          </label>
-          <Button type="submit" disabled={saving || !newSection.trim()}>
-            Tạo lớp
-          </Button>
-        </form>
-        {sectionName && (
-          <form
-            className="flex items-end gap-2"
-            onSubmit={(event) => void changeSection(event, false)}
-          >
-            <label className="grid min-w-0 flex-1 gap-1.5 text-sm font-medium">
-              {isDemo ? 'Email học viên mẫu' : 'Email học viên'}
-              <Input
-                type="email"
-                placeholder={isDemo ? 'student@example.org' : undefined}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-              />
-            </label>
-            <Button type="submit" disabled={saving || !email.trim()}>
-              Thêm
-            </Button>
-          </form>
-        )}
-      </section>
       <DashboardMetrics
         items={[
-          { label: 'Học viên theo dõi', value: learners.length, icon: Users, color: 'blue' },
+          { label: 'Học viên trong báo cáo', value: learners.length, icon: Users, color: 'blue' },
           { label: 'Đã học hết bài', value: done.length, icon: BookOpenCheck, color: 'teal' },
           { label: 'Đã nộp quiz', value: submitted.length, icon: ClipboardCheck, color: 'purple' },
           {
@@ -245,9 +138,9 @@ export function CourseReport({ courseId }: { courseId: string }) {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(17rem,2fr)_minmax(0,3fr)]">
         <section className="rounded-xl border bg-card p-5">
-          <h2 className="text-lg font-semibold">Tiến độ của lớp</h2>
+          <h2 className="text-lg font-semibold">Tiến độ khóa học</h2>
           <p className="mb-3 mt-1 text-sm text-muted-foreground">
-            {sectionName ?? 'Toàn bộ khóa học'}. Chọn một nhóm để lọc danh sách học viên.
+            Chọn một trạng thái để lọc danh sách học viên bên dưới.
           </p>
           {learners.length ? (
             <DashboardBars
@@ -279,11 +172,9 @@ export function CourseReport({ courseId }: { courseId: string }) {
         <section className="rounded-xl border bg-card p-5">
           <h2 className="text-lg font-semibold">Hoàn thành theo bài</h2>
           <p className="mb-5 mt-1 text-sm text-muted-foreground">
-            {sectionName
-              ? `Tính trên học viên trong lớp ${sectionName}.`
-              : course.requiresApproval
-                ? 'Tính trên học viên đã được duyệt.'
-                : 'Tính trên học viên thuộc lớp hoặc có hoạt động trong khóa.'}
+            {course.requiresApproval
+              ? 'Tính trên học viên đã được duyệt.'
+              : 'Tính trên học viên có ghi danh hoặc đã lưu hoạt động bằng tài khoản.'}
           </p>
           {lessons.length ? (
             <DashboardBars
@@ -415,15 +306,6 @@ export function CourseReport({ courseId }: { courseId: string }) {
               </li>
             ))}
           </ul>
-          {currentLearner && sectionName && (
-            <Button
-              variant="outline"
-              disabled={saving}
-              onClick={() => void removeFromSection(currentLearner.id)}
-            >
-              Gỡ khỏi lớp {sectionName}
-            </Button>
-          )}
         </DialogContent>
       </Dialog>
     </div>

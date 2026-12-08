@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { Activity, BookOpen, GraduationCap, ShieldCheck, Users } from 'lucide-react';
+import { Activity, BookOpen, ShieldCheck, Users } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ROUTES } from '@/lib/routes';
 import { PageShell } from '@/components/PageShell';
@@ -17,7 +17,6 @@ interface Overview {
   users: number;
   roles: { role: string; count: number }[];
   courses: AdminCourse[];
-  classCount?: number;
   weeks: { offset: number; count: number }[];
   audit: { id: string; actor: string; target: string; before: string; after: string; at: string }[];
 }
@@ -205,16 +204,6 @@ function AdminPanel({ section }: { section: string }) {
             icon: Activity,
             color: 'teal',
           },
-          ...(data.classCount !== undefined
-            ? [
-                {
-                  label: 'Lớp học',
-                  value: data.classCount,
-                  icon: GraduationCap,
-                  color: 'purple' as const,
-                },
-              ]
-            : []),
         ]}
       />
       <div className="flex flex-wrap gap-3 text-sm">

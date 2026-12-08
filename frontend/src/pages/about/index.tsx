@@ -8,9 +8,9 @@ export function AboutPage() {
       <PageShell>
         <SectionHeader title="Giới thiệu về Góc Học Tập" />
         <p className="max-w-3xl leading-relaxed">
-          Góc Học Tập là thư viện khóa ngắn về kỹ năng học tập, dữ liệu và công cụ số. Bài học và
-          câu hỏi thực hành do nhóm dự án biên soạn. Ba vai mẫu cho phép thử cách học, theo dõi tiến
-          độ và quản lý quyền truy cập.
+          Góc Học Tập là hệ thống quản lý học tập trực tuyến cho các lớp học do giảng viên tổ chức.
+          Mỗi khóa là một lớp có học liệu, quyền truy cập và tiến độ riêng. Ba vai mẫu cho phép thử
+          học bài, quản lý khóa và quản trị tài khoản.
         </p>
       </PageShell>
     );
@@ -22,6 +22,10 @@ export function AboutPage() {
         description="Đồ án môn Kỹ thuật phần mềm ứng dụng, mã lớp 173820."
       />
       <div className="max-w-3xl space-y-4">
+        <p>
+          Góc Học Tập là hệ thống quản lý học tập trực tuyến cho các lớp học do giảng viên tổ chức.
+          Mỗi khóa là một lớp có học liệu, quyền truy cập và tiến độ riêng.
+        </p>
         <p>Trường Điện - Điện tử, Đại học Bách khoa Hà Nội</p>
         <p>Giảng viên hướng dẫn ThS. Hoàng Quang Huy</p>
         <ul className="list-disc space-y-2 pl-6">

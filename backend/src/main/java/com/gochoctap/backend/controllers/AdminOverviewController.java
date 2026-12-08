@@ -28,8 +28,7 @@ public class AdminOverviewController {
       List<RoleCount> roles,
       List<CourseRow> courses,
       List<WeekCount> weeks,
-      List<Audit> audit,
-      int classCount) {}
+      List<Audit> audit) {}
 
   private final JdbcClient jdbc;
 
@@ -41,7 +40,6 @@ public class AdminOverviewController {
   @PreAuthorize("@permissionService.isAdmin(#principal)")
   public Overview overview(@AuthenticationPrincipal OAuth2User principal) {
     int users = jdbc.sql("SELECT count(*) FROM users").query(Integer.class).single();
-    int classCount = jdbc.sql("SELECT count(*) FROM class_sections").query(Integer.class).single();
     var roles =
         jdbc.sql(
                 """
@@ -100,6 +98,6 @@ public class AdminOverviewController {
                         rs.getString("next_role"),
                         rs.getObject("created_at", OffsetDateTime.class)))
             .list();
-    return new Overview(users, roles, courses, weeks, audit, classCount);
+    return new Overview(users, roles, courses, weeks, audit);
   }
 }

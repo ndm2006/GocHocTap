@@ -154,6 +154,13 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
     mvc.perform(post(requestPath).with(student).with(csrf())).andExpect(status().isCreated());
     mvc.perform(get(coursePath + "/access-status").with(student))
         .andExpect(jsonPath("$.status").value("requested"));
+    mvc.perform(get(coursePath + "/report").with(teacher))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.pending").value(1))
+        .andExpect(jsonPath("$.learners").isEmpty());
+    mvc.perform(get(coursePath + "/report").with(other)).andExpect(status().isNotFound());
+    mvc.perform(get(coursePath + "/report").with(student)).andExpect(status().isForbidden());
+
     mvc.perform(get(coursePath + "/modules").with(student)).andExpect(status().isForbidden());
     mvc.perform(get(coursePath + "/announcements").with(student)).andExpect(status().isForbidden());
     mvc.perform(get(videoPath).with(student)).andExpect(status().isForbidden());
@@ -173,6 +180,13 @@ class AccessRequestIntegrationTest extends BaseIntegrationTest {
     entityManager.clear();
     mvc.perform(get(coursePath + "/modules").with(student))
         .andExpect(jsonPath("$[0].lessons[0].id").value(second));
+    mvc.perform(get(coursePath + "/report").with(teacher))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.pending").value(0))
+        .andExpect(jsonPath("$.learners[0].id").value(studentId.toString()))
+        .andExpect(jsonPath("$.learners[0].lessonIds").isEmpty())
+        .andExpect(jsonPath("$.sections").doesNotExist());
+
     mvc.perform(get("/api/lessons/" + first).with(student))
         .andExpect(jsonPath("$.blog.content").value("Ví dụ <tag> dạng văn bản"))
         .andExpect(jsonPath("$.blog.richText").value(false));
