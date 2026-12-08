@@ -1,6 +1,7 @@
 import { extractEmbed } from './src/lib/lesson-video';
 import { spendingCsv } from './demo-courses';
 import { sampleCatalog } from './sample-catalog';
+import sampleLearners from './sample-learners.json';
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import type { AccessStatus, CourseDto, LessonDetailDto, ModuleDto } from './src/types/course';
@@ -172,19 +173,12 @@ export function createDemoApi({ hosted = false } = {}) {
     username: 'quan_tri_mau',
     avatarUrl: null,
   };
-  const sampleStudents = [
-    'Minh Anh',
-    'Gia Hân',
-    'Hoàng Nam',
-    'Khánh Linh',
-    'Tuấn Kiệt',
-    'An Vy',
-  ].map((displayName, index) => ({
+  const sampleStudents = sampleLearners.map(({ name: displayName }, index) => ({
     id: 'sample-' + index,
     displayName,
     username: 'hoc_vien_' + (index + 1),
     avatarUrl: null,
-    email: 'learner' + (index + 1) + '@example.org',
+    email: 'learner-' + (index + 1) + '@gochoctap.invalid',
     roles: ['student'],
   }));
   const fixedUsers = [
@@ -389,19 +383,27 @@ export function createDemoApi({ hosted = false } = {}) {
     ids: new Set([sampleFile.id]),
   });
 
-  const daysAgo = (days: number) => new Date(Date.now() - days * 86400000).toISOString();
-  const exampleActivity = [
-    { userIndex: 0, courseId: 'demo-course-1', lessonCount: 3, score: 100, at: daysAgo(2) },
-    { userIndex: 1, courseId: 'demo-course-1', lessonCount: 3, score: 67, at: daysAgo(6) },
-    { userIndex: 2, courseId: 'demo-course-1', lessonCount: 2, score: null, at: daysAgo(9) },
-    { userIndex: 3, courseId: 'demo-course-1', lessonCount: 1, score: null, at: daysAgo(13) },
-    { userIndex: 4, courseId: 'demo-course-2', lessonCount: 1, score: null, at: daysAgo(19) },
-    { userIndex: 5, courseId: 'demo-course-2', lessonCount: 0, score: null, at: null },
-    { userIndex: 1, courseId: 'demo-course-2', lessonCount: 2, score: 100, at: daysAgo(23) },
-  ].map((item) => {
-    const lessons = getCourseLessons(item.courseId).filter(({ type }) => type !== 'test');
-    return { ...item, lessonIds: lessons.slice(0, item.lessonCount).map(({ id }) => id) };
-  });
+  const exampleActivity = sampleLearners.map(
+    ({ course, completed, correct, daysAgo }, userIndex) => {
+      const courseId = 'demo-course-' + course;
+      const lessons = getCourseLessons(courseId).filter(({ type }) => type !== 'test');
+      return {
+        userIndex,
+        courseId,
+        correct,
+        daysAgo,
+        enrolled: getCourse(courseId).requiresApproval,
+        lessonIds: lessons.slice(0, completed).map(({ id }) => id),
+      };
+    },
+  );
+
+  function sampleActivityDate(courseId: string, daysAgo: number | null) {
+    const course = courses.find(({ id }) => id === courseId);
+    return daysAgo === null || !course
+      ? null
+      : new Date(Date.parse(course.createdAt) - daysAgo * 86400000).toISOString();
+  }
 
   function getCourseLessons(courseId: string) {
     return modules
@@ -410,14 +412,16 @@ export function createDemoApi({ hosted = false } = {}) {
   }
 
   function sampleSubmissions() {
-    return exampleActivity.flatMap(({ userIndex, courseId, score, at }) => {
+    return exampleActivity.flatMap(({ userIndex, courseId, correct, daysAgo }) => {
       const quiz = getCourseLessons(courseId).find(
         ({ id, type }) => type === 'test' && id === courseId + '-quiz',
       );
-      if (!quiz || score === null || !at) return [];
+      const at = sampleActivityDate(courseId, daysAgo);
+      const quizQuestions = questions.get(quiz?.id ?? '');
+      if (!quiz || correct === null || !at || !quizQuestions?.length) return [];
       const profile = sampleStudents[userIndex];
-      const totalQuestions = questions.get(quiz.id)?.length ?? 1;
-      const correctCount = Math.round((score * totalQuestions) / 100);
+      const totalQuestions = quizQuestions.length;
+      const correctCount = Math.min(correct, totalQuestions);
       return [
         {
           id: quiz.id + '-' + profile.id,
@@ -430,6 +434,13 @@ export function createDemoApi({ hosted = false } = {}) {
             submittedAt: at,
           },
           startedAt: new Date(Date.parse(at) - 180000).toISOString(),
+          questionResults: quizQuestions.map(({ statement, choices, correctChoice }, index) => ({
+            statement,
+            choices,
+            correctChoice,
+            selectedChoice:
+              index < correctCount ? correctChoice : (correctChoice + 1) % choices.length,
+          })),
         },
       ];
     });
@@ -454,13 +465,18 @@ export function createDemoApi({ hosted = false } = {}) {
         .map(({ profile, result }) => [profile.id, result.score]),
     );
     const learners = exampleActivity
-      .filter(({ courseId, at }) => courseId === course.id && (course.requiresApproval || at))
-      .map(({ userIndex, lessonIds: ids, at }) => ({
+      .filter(
+        ({ courseId, enrolled, daysAgo }) =>
+          courseId === course.id &&
+          (course.requiresApproval ? enrolled : enrolled || daysAgo !== null),
+      )
+      .map(({ userIndex, lessonIds: ids, daysAgo }) => ({
         id: sampleStudents[userIndex].id,
         name: sampleStudents[userIndex].displayName,
         lessonIds: ids.filter((id) => reading.some((lesson) => lesson.id === id)),
         score: sampleScores.get(sampleStudents[userIndex].id) ?? null,
-        lastActivity: at,
+        lastActivity: sampleActivityDate(course.id, daysAgo),
+        simulated: true,
       }));
     if (enrollment.get(course.id) === 'enrolled' || (!course.requiresApproval && lastActivity)) {
       learners.push({
@@ -469,6 +485,7 @@ export function createDemoApi({ hosted = false } = {}) {
         lessonIds,
         score: held?.score ?? null,
         lastActivity: lastActivity ?? null,
+        simulated: false,
       });
     }
     return {
@@ -638,9 +655,10 @@ export function createDemoApi({ hosted = false } = {}) {
       }
       if (id === 'overview' && method === 'GET') {
         const events = [
-          ...exampleActivity.flatMap(({ userIndex, at }) =>
-            at ? [{ id: sampleStudents[userIndex].id, at }] : [],
-          ),
+          ...exampleActivity.flatMap(({ userIndex, courseId, daysAgo }) => {
+            const at = sampleActivityDate(courseId, daysAgo);
+            return at ? [{ id: sampleStudents[userIndex].id, at }] : [];
+          }),
           ...[...completed.values()].map((at) => ({ id: student.id, at })),
           ...[...sessions.values()].flatMap(({ result }) =>
             result ? [{ id: student.id, at: result.submittedAt }] : [],
@@ -1276,7 +1294,7 @@ export function createDemoApi({ hosted = false } = {}) {
               testId: sample.testId,
               startedAt: sample.startedAt,
             },
-            questionResults: null,
+            questionResults: sample.questionResults,
           });
         check(session?.result, 404);
         return reply({
@@ -1348,6 +1366,7 @@ export function createDemoApi({ hosted = false } = {}) {
     snapshot: () => state,
     restore(saved: typeof state) {
       for (const key of Object.keys(state) as (keyof typeof state)[]) {
+        if (key === 'sampleStudents') continue;
         const current: unknown = state[key];
         const value: unknown = saved[key];
         if (current instanceof Map && value instanceof Map) {
@@ -1361,6 +1380,10 @@ export function createDemoApi({ hosted = false } = {}) {
         } else if (current && typeof current === 'object') {
           Object.assign(current, value);
         }
+      }
+      const savedRoles = new Map(saved.sampleStudents?.map(({ id, roles }) => [id, roles]));
+      for (const profile of sampleStudents) {
+        profile.roles = savedRoles.get(profile.id) ?? profile.roles;
       }
       for (const course of courses) if (course.author.id === teacher.id) course.author = teacher;
       for (const { course: sample, module } of workshops) {

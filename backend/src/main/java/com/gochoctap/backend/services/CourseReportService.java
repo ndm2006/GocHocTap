@@ -15,7 +15,12 @@ public class CourseReportService {
   public record Lesson(Long id, String title, int count) {}
 
   public record Learner(
-      Long id, String name, List<Long> lessonIds, Double score, OffsetDateTime lastActivity) {}
+      Long id,
+      String name,
+      List<Long> lessonIds,
+      Double score,
+      OffsetDateTime lastActivity,
+      boolean simulated) {}
 
   public record Report(
       CourseResponse course,
@@ -71,10 +76,12 @@ public class CourseReportService {
           GROUP BY p.user_id
         )
         SELECT u.id, u.display_name, lc.lesson_id, sub.score,
+          (u.google_subject IS NULL AND u.email LIKE 'learner-%@gochoctap.invalid') AS simulated,
           greatest(lc.created_at, sub.last_submission, p.last_practice) AS last_activity
         FROM roster r JOIN users u ON u.id = r.user_id
         LEFT JOIN lesson_completions lc ON lc.user_id = r.user_id
           AND lc.lesson_id IN (SELECT id FROM course_lessons)
+          AND EXISTS (SELECT 1 FROM lessons l WHERE l.id = lc.lesson_id AND l.lesson_type <> 'test')
         LEFT JOIN submissions sub ON sub.user_id = r.user_id
         LEFT JOIN practices p ON p.user_id = r.user_id
         ORDER BY u.display_name, u.id
@@ -101,7 +108,8 @@ public class CourseReportService {
                       rs.getString("display_name"),
                       completed,
                       rs.getObject("score", Double.class),
-                      activity));
+                      activity,
+                      rs.getBoolean("simulated")));
               return id;
             })
         .list();

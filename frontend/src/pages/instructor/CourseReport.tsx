@@ -19,6 +19,7 @@ interface Learner {
   lessonIds: string[];
   score: number | null;
   lastActivity: string | null;
+  simulated: boolean;
 }
 
 interface Report {
@@ -261,6 +262,11 @@ export function CourseReport({ courseId }: { courseId: string }) {
                       >
                         {entry.name}
                       </button>
+                      {entry.simulated && (
+                        <span className="ml-2 rounded-full bg-muted px-2 py-1 text-xs font-normal text-muted-foreground">
+                          Mô phỏng
+                        </span>
+                      )}
                     </th>
                     <td className="px-5 py-3 tabular-nums">
                       {entry.lessonIds.length}/{lessons.length}

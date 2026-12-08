@@ -28,6 +28,18 @@ Quick Tunnel cấp địa chỉ tạm và có thể đổi khi khởi động l�
 
 Trong `frontend`, chạy `pnpm install --frozen-lockfile` và `pnpm deploy:cloudflare` để build chế độ Cloudflare và triển khai với [cấu hình demo](../frontend/wrangler.jsonc). Kiểm tra các vai mẫu trên địa chỉ demo. Bản này không cần Google OAuth, Java hoặc PostgreSQL.
 
+## Nạp bộ học viên trình diễn
+
+Bản demo tự đọc [danh sách mẫu](../frontend/sample-learners.json). Phiên đang dùng giữ nội dung đã sửa và các vai trò mẫu đã đổi. Báo cáo giảng viên bổ sung danh sách mới khi tải lại trang.
+
+Bản đầy đủ nạp dữ liệu mẫu riêng cho môi trường trình diễn. Sau khi Flyway đã tạo danh mục, sao lưu database và chạy lệnh ở gốc kho bằng Python 3 và PostgreSQL client. Điền tên máy, cổng, tài khoản và database tương ứng với môi trường đích.
+
+```powershell
+python backend/scripts/seed-sample-learners.py psql -h <host> -p <port> -U <user> -d <database>
+```
+
+Lệnh tạo hồ sơ có địa chỉ `@gochoctap.invalid` và vai trò học viên. Hồ sơ mới có dữ liệu hoàn thành bài, điểm quiz hoặc ghi danh đã duyệt theo danh sách. Khi chạy lại, chương trình giữ những hồ sơ và thời điểm đã tạo. Đối chiếu số lượng và điểm theo [tiêu chí nghiệm thu](ke-hoach.md#ghi-nhận-khi-kiểm-thử).
+
 ## Chạy riêng cho phát triển
 
 Các địa chỉ máy cục bộ dưới đây phục vụ phát triển hoặc kiểm thử. Dùng các URL Cloudflare trong README khi trải nghiệm web đã triển khai.

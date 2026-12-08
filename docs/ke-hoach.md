@@ -50,6 +50,9 @@ Mỗi khóa là một lớp do giảng viên tổ chức. Ghi danh, báo cáo h�
 
 ## Ghi nhận khi kiểm thử
 
+- Bộ mẫu gồm 20 hồ sơ có tên hư cấu trên 12 khóa, tạo 54 lượt hoàn thành bài và 11 bài quiz đã nộp. Khóa bảng tính có 6 học viên, 3 người học hết 7 bài, 4 bài nộp và điểm trung bình hiển thị 56/100. Điểm các bài nộp là 100, 75, 50 và 0.
+- Khóa ngân sách tháng có 4 học viên đã duyệt, trong đó một người chưa học. Hai người học hết 2 bài, hai người nộp quiz và điểm trung bình là 50/100. Bản demo sạch có 23 tài khoản (20 hồ sơ mẫu và 3 vai dùng thử). Bản đầy đủ cộng hồ sơ mẫu vào tổng tài khoản hiện có.
+- Khi đối chiếu, đếm theo nhãn **Mô phỏng**. Lần nhập lại trên cơ sở dữ liệu kiểm thử thêm 0 hồ sơ. Biểu đồ hoạt động theo tuần thay đổi theo thời gian và hoạt động của người dùng.
 - Ghi lại môi trường, thời gian, vai trò, khóa dùng thử và kết quả. Dùng hồ sơ mẫu của demo khi thử đổi quyền hoặc đăng nội dung mẫu.
 - Để kiểm tra đồng bộ, mở cùng bài học bằng cùng một tài khoản trên hai trình duyệt hoặc hai thiết bị. Để kiểm tra đổi vai độc lập giữa hai tab, thử trên demo hoặc dùng các tài khoản đã được cấp quyền ở bản đầy đủ. Hai kịch bản kiểm tra hai hành vi riêng.
 - Để kiểm tra backend, dùng PostgreSQL thử nghiệm riêng. Flyway áp dụng migration và các kiểm thử Java kiểm tra quyền, nghiệp vụ và dữ liệu đã lưu.
