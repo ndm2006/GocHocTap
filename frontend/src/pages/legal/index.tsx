@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { isHosted } from '@/lib/demo';
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -25,9 +26,9 @@ export function TermsPage() {
       <section>
         <h2>Tài khoản và hành vi sử dụng</h2>
         <p>
-          Hãy dùng tài khoản Google của bạn, giữ an toàn thông tin đăng nhập và đăng xuất sau khi
-          dùng máy tính chung. Tôn trọng quyền truy cập của người khác và chỉ đăng nội dung bạn có
-          quyền sử dụng.
+          {isHosted
+            ? 'Hãy dùng dữ liệu giả khi thử ba vai mẫu. Chỉ tải lên nội dung bạn có quyền sử dụng.'
+            : 'Hãy dùng tài khoản Google của bạn, giữ an toàn thông tin đăng nhập và đăng xuất sau khi dùng máy tính chung. Tôn trọng quyền truy cập của người khác và chỉ đăng nội dung bạn có quyền sử dụng.'}
         </p>
       </section>
       <section>
@@ -42,6 +43,27 @@ export function TermsPage() {
 }
 
 export function PrivacyPage() {
+  if (isHosted) {
+    return (
+      <LegalPage title="Chính sách quyền riêng tư">
+        <section>
+          <h2>Phiên trải nghiệm</h2>
+          <p>
+            Khách được đọc các bài công khai. Khi chọn một vai mẫu, trình duyệt nhận cookie để lưu
+            các thao tác của phiên trên Cloudflare. Tiến độ, bài nộp và nội dung dùng thử được xóa
+            sau 7 ngày kể từ lần chọn vai đầu tiên.
+          </p>
+        </section>
+        <section>
+          <h2>Thông tin bạn nhập</h2>
+          <p>
+            Hãy dùng tên và tài liệu giả lập. Đăng xuất kết thúc vai hiện tại. Xóa cookie của trang
+            sẽ ngắt liên kết giữa trình duyệt và phiên thử.
+          </p>
+        </section>
+      </LegalPage>
+    );
+  }
   return (
     <LegalPage title="Chính sách quyền riêng tư">
       <section>

@@ -39,12 +39,21 @@ public class LessonController {
     return ResponseEntity.noContent().build();
   }
 
+  @PutMapping("/{id}/complete")
+  public ResponseEntity<Void> setComplete(
+      @PathVariable Long id,
+      @RequestParam boolean completed,
+      @AuthenticationPrincipal OAuth2User principal) {
+    lessonCompletionService.setCompletion(
+        AuthUtils.getCurrentUserId(principal, userRepository), id, completed);
+    return ResponseEntity.noContent().build();
+  }
+
   // GET /api/lessons/{id} — Retrieve complete lesson detail with subtype content
   @GetMapping("/{id}")
-  @PreAuthorize("isAuthenticated()")
   public ResponseEntity<LessonDetailResponse> getLesson(
       @PathVariable Long id, @AuthenticationPrincipal OAuth2User principal) {
-    Long userId = AuthUtils.getCurrentUserId(principal, userRepository);
+    Long userId = AuthUtils.getOptionalUserId(principal, userRepository);
     LessonDetailResponse res = lessonService.getLessonDetail(id, userId);
     return ResponseEntity.ok(res);
   }
@@ -52,7 +61,8 @@ public class LessonController {
   // PUT /api/lessons/{id} — Edit lesson title
   @PutMapping("/{id}")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<LessonSummaryResponse> updateLesson(
       @PathVariable Long id,
       @Valid @RequestBody UpdateLessonRequest req,
@@ -65,7 +75,8 @@ public class LessonController {
   // DELETE /api/lessons/{id} — Hard delete lesson
   @DeleteMapping("/{id}")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<Void> deleteLesson(
       @PathVariable Long id, @AuthenticationPrincipal OAuth2User principal) {
     Long userId = AuthUtils.getCurrentUserId(principal, userRepository);
@@ -76,7 +87,8 @@ public class LessonController {
   // PATCH /api/lessons/{id}/order — Reorder lesson up/down
   @PatchMapping("/{id}/order")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<Void> reorderLesson(
       @PathVariable Long id,
       @Valid @RequestBody ReorderRequest req,
@@ -91,7 +103,8 @@ public class LessonController {
   // PUT /api/lessons/{id}/video — Cập nhật link video YouTube/Vimeo
   @PutMapping("/{id}/video")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<Void> updateVideoContent(
       @PathVariable Long id,
       @Valid @RequestBody UpdateLessonVideoRequest req,
@@ -104,7 +117,8 @@ public class LessonController {
   // PUT /api/lessons/{id}/blog — Cập nhật nội dung bài viết
   @PutMapping("/{id}/blog")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<Void> updateBlogContent(
       @PathVariable Long id,
       @Valid @RequestBody UpdateLessonBlogRequest req,
@@ -117,7 +131,8 @@ public class LessonController {
   // PUT /api/lessons/{id}/test — Cập nhật cài đặt bài thi
   @PutMapping("/{id}/test")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<Void> updateTestContent(
       @PathVariable Long id,
       @Valid @RequestBody UpdateLessonTestRequest req,

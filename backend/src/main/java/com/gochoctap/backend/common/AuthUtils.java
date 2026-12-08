@@ -9,6 +9,10 @@ public class AuthUtils {
 
   private AuthUtils() {}
 
+  public static Long getOptionalUserId(OAuth2User principal, UserRepository userRepository) {
+    return principal == null ? null : getCurrentUserId(principal, userRepository);
+  }
+
   public static Long getCurrentUserId(OAuth2User principal, UserRepository userRepository) {
     if (principal == null) {
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");

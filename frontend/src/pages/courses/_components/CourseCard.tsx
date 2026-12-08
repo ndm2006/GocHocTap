@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import { CourseCover } from '@/components/CourseCover';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ROUTES } from '@/lib/routes';
 import type { CourseDto } from '@/types';
@@ -13,10 +13,6 @@ export function CourseCard({ course }: { course: CourseDto }) {
         <CourseCover course={course} />
 
         <CardContent className="p-4">
-          <Badge variant="secondary" className="mb-2">
-            Đã xuất bản
-          </Badge>
-
           <h3
             className="mb-2 line-clamp-2 min-h-12 font-semibold text-foreground"
             title={course.title}
@@ -25,8 +21,11 @@ export function CourseCard({ course }: { course: CourseDto }) {
           </h3>
 
           <p className="line-clamp-2 text-sm text-muted-foreground">{course.description}</p>
+          <p className="mt-2 text-xs font-semibold">
+            {course.requiresApproval === false ? 'Học công khai' : 'Cần giảng viên duyệt'}
+          </p>
 
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-4 flex items-center gap-2 border-t pt-3">
             <Avatar className="h-6 w-6">
               <AvatarImage
                 src={course.author.avatarUrl ?? undefined}
@@ -36,7 +35,10 @@ export function CourseCard({ course }: { course: CourseDto }) {
                 {(course.author.displayName || 'U').charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
-            <span className="text-xs text-muted-foreground">{course.author.displayName}</span>
+            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+              {course.author.displayName}
+            </span>
+            <ArrowRight aria-hidden="true" size={15} className="shrink-0 text-primary" />
           </div>
         </CardContent>
       </Card>

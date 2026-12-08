@@ -9,11 +9,13 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { ROUTES } from '@/lib/routes';
+import { isDemo } from '@/lib/demo';
 import type { AccessStatus, AccessStatusResponse, CourseDto } from '@/types';
 import { CourseCover } from '@/components/CourseCover';
 import { LessonResourceList } from '@/pages/lessons/_components/LessonResourceList';
 import { AnnouncementsFeed } from './_components/AnnouncementsFeed';
 import { ModuleSidebar } from './_components/ModuleSidebar';
+import { CourseWorkspace } from '@/pages/classroom/CourseWorkspace';
 
 export function CourseDetailPage() {
   const { id } = useParams();
@@ -30,7 +32,9 @@ export function CourseDetailPage() {
       try {
         const response = await api.get<CourseDto>('/api/courses/' + id, { signal });
         const access =
-          user && response.data.author.id !== user.id
+          user?.roles.includes('student') &&
+          response.data.requiresApproval !== false &&
+          response.data.author.id !== user.id
             ? await api.get<AccessStatusResponse>('/api/courses/' + id + '/access-status', {
                 signal,
               })
@@ -81,9 +85,11 @@ export function CourseDetailPage() {
     );
 
   const isAuthor = user?.id === course.author.id;
-  const canLearn = accessStatus === 'enrolled';
-  return (
-    <PageShell>
+  const isOpen = course.isPublished && course.requiresApproval === false;
+  const canLearn = isOpen || accessStatus === 'enrolled';
+  const canSeeOutline = canLearn || isAuthor;
+  const content = (
+    <>
       <Link to={ROUTES.COURSES} className="mb-4 inline-block text-sm underline">
         Danh mục khóa học
       </Link>
@@ -91,8 +97,11 @@ export function CourseDetailPage() {
       <div className="mb-4 max-w-sm overflow-hidden rounded-xl border">
         <CourseCover course={course} />
       </div>
-      <p className="mb-4 text-sm text-muted-foreground">Giảng viên {course.author.displayName}</p>
-      {course.sourceUrl && (
+      <p className="mb-4 text-sm text-muted-foreground">
+        Giảng viên {course.author.displayName}
+        {course.isPublished && (isOpen ? ' · Học công khai' : ' · Cần giảng viên duyệt')}
+      </p>
+      {(course.sourceUrl || course.learningObjectives) && (
         <section className="mb-6 max-w-3xl space-y-3 rounded-lg border bg-card p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Mục tiêu học tập</h2>
           <ul className="list-disc space-y-1 pl-5">
@@ -103,55 +112,85 @@ export function CourseDetailPage() {
                 <li key={goal}>{goal}</li>
               ))}
           </ul>
-          <p className="text-sm text-muted-foreground">
-            Bài giảng diễn giải dựa trên Kỹ thuật Phần mềm Ứng dụng (LivingBook, fossbk-spec, ©
-            2026).
-          </p>
-          <a
-            className="text-sm font-medium text-primary underline underline-offset-4"
-            href={course.sourceUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Đọc chương gốc và xem sơ đồ, mã nguồn, tài liệu tham khảo
-          </a>
+          {course.sourceUrl && (
+            <>
+              {course.chapterNumber && (
+                <p className="text-sm text-muted-foreground">
+                  Bài giảng diễn giải dựa trên Kỹ thuật Phần mềm Ứng dụng (LivingBook, fossbk-spec,
+                  © 2026).
+                </p>
+              )}
+              <a
+                className="text-sm font-medium text-primary underline underline-offset-4"
+                href={course.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Đọc chương gốc và xem sơ đồ, mã nguồn, tài liệu tham khảo
+              </a>
+            </>
+          )}
         </section>
       )}
-      {isAuthor && (
-        <Button asChild>
-          <Link to={ROUTES.INSTRUCTOR_COURSE_EDITOR(id)}>Quản lý khóa học</Link>
-        </Button>
-      )}
-      {canLearn && (
-        <Button asChild>
-          <Link to={ROUTES.CLASSROOM(id)}>Vào học</Link>
-        </Button>
-      )}
-      {!user && (
-        <Button asChild>
-          <Link to={ROUTES.LOGIN}>Đăng nhập để ghi danh</Link>
-        </Button>
-      )}
-      {accessStatus === 'requested' && <p role="status">Đang chờ giảng viên duyệt.</p>}
-      {accessStatus === 'rejected' && (
-        <p role="status" className="mb-3">
-          Yêu cầu ghi danh đã bị từ chối.
+      <div className="flex flex-wrap items-center gap-3">
+        {isAuthor && (
+          <Button asChild>
+            <Link to={ROUTES.INSTRUCTOR_COURSE_EDITOR(id)}>Quản lý khóa học</Link>
+          </Button>
+        )}
+        {canLearn && (
+          <Button asChild>
+            <Link to={ROUTES.CLASSROOM(id)}>{isOpen ? 'Học ngay' : 'Vào học'}</Link>
+          </Button>
+        )}
+        {!user && !isOpen && course.isPublished && auth !== null && (
+          <Button asChild>
+            <Link
+              to={ROUTES.LOGIN + '?' + new URLSearchParams({ redirect: ROUTES.COURSE_DETAIL(id) })}
+            >
+              Đăng nhập để ghi danh
+            </Link>
+          </Button>
+        )}
+        {!isOpen && accessStatus === 'requested' && <p role="status">Đang chờ giảng viên duyệt.</p>}
+        {!isOpen && accessStatus === 'rejected' && (
+          <p role="status" className="mb-3">
+            Yêu cầu ghi danh đã bị từ chối.
+          </p>
+        )}
+        {course.isPublished &&
+          user?.roles.includes('student') &&
+          !canLearn &&
+          accessStatus !== 'requested' && (
+            <Button disabled={actionLoading} onClick={handleEnrollAction}>
+              {accessStatus === 'rejected' ? 'Gửi lại yêu cầu' : 'Gửi yêu cầu ghi danh'}
+            </Button>
+          )}
+      </div>
+      {!isDemo && auth?.isAuthenticated === false && isOpen && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Học với tư cách khách, tiến độ lưu 7 ngày trên trình duyệt này. Đăng nhập để lưu lâu dài
+          và đồng bộ thiết bị.
         </p>
       )}
-      {user?.roles.includes('student') && !canLearn && accessStatus !== 'requested' && (
-        <Button disabled={actionLoading} onClick={handleEnrollAction}>
-          {accessStatus === 'rejected' ? 'Gửi lại yêu cầu' : 'Gửi yêu cầu ghi danh'}
-        </Button>
-      )}
-      {(canLearn || isAuthor) && (
+      {canSeeOutline && (
         <>
           <div className="mt-6">
             <LessonResourceList key={id} resourceUrl={`/api/courses/${id}/resources`} />
           </div>
-          <AnnouncementsFeed key={id} courseId={id} isAuthor={isAuthor} />
-          <ModuleSidebar courseId={id} visible isAuthor={isAuthor} />
+          {user && <AnnouncementsFeed key={id} courseId={id} isAuthor={isAuthor} />}
         </>
       )}
-    </PageShell>
+    </>
+  );
+  return canSeeOutline ? (
+    <CourseWorkspace
+      key={id}
+      outline={<ModuleSidebar courseId={id} showProgress={user?.roles.includes('student')} />}
+    >
+      {content}
+    </CourseWorkspace>
+  ) : (
+    <PageShell>{content}</PageShell>
   );
 }

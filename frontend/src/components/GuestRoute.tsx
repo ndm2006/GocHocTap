@@ -15,7 +15,14 @@ export function GuestRoute() {
   }
 
   if (auth.isAuthenticated) {
-    return <Navigate to={getRoleHome(auth.user.permissions)} replace />;
+    let destination = getRoleHome(auth.user.permissions);
+    try {
+      const saved = sessionStorage.getItem('gochoctap-login-return');
+      if (saved && /^\/courses(?:\/|$)/.test(saved)) destination = saved;
+    } catch {
+      // The role homepage is the fallback when session storage is disabled.
+    }
+    return <Navigate to={destination} replace />;
   }
 
   return <Outlet />;

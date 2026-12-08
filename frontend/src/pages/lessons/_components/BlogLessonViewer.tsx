@@ -6,8 +6,40 @@ const RichTextViewer = lazy(() =>
   })),
 );
 
-const sourceLink =
-  /^\[(.+)\]\((https:\/\/fossbk-spec\.github\.io\/ktpmud-book\/[\w-]+(?:#[^\s)]*)?)\)$/;
+const sourceLink = /^\[(.+)\]\((https:\/\/[^\s)<>]+|\/materials\/[\w.-]+)\)$/;
+
+function LessonChart({ data }: { data: string[] }) {
+  const [title, ...rows] = data;
+  const entries = rows
+    .map((row) => {
+      const [label, value] = row.split('|');
+      return { label, value: Number(value) };
+    })
+    .filter(({ label, value }) => label && Number.isFinite(value) && value >= 0);
+  if (!entries.length) return null;
+  const max = Math.max(1, ...entries.map(({ value }) => value));
+  return (
+    <figure className="space-y-3 rounded-xl border bg-muted/40 p-4 sm:p-5">
+      <figcaption className="font-semibold">{title}</figcaption>
+      <ul className="space-y-3">
+        {entries.map(({ label, value }, index) => (
+          <li key={index}>
+            <div className="mb-1 flex justify-between gap-3 text-sm">
+              <span>{label}</span>
+              <span className="font-medium tabular-nums">{value.toLocaleString('vi-VN')}</span>
+            </div>
+            <div aria-hidden="true" className="h-2.5 rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-teal-700 dark:bg-teal-400"
+                style={{ width: (value * 100) / max + '%' }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
 
 function cells(row: string) {
   return row
@@ -44,6 +76,9 @@ export function BlogLessonViewer({
         .filter(Boolean)
         .map((block, blockIndex) => {
           const lines = block.split(/\r?\n/);
+          if (lines[0] === '```chart' && lines.at(-1) === '```') {
+            return <LessonChart key={blockIndex} data={lines.slice(1, -1)} />;
+          }
           if (/^```\w*$/.test(lines[0]) && lines.at(-1) === '```') {
             return (
               <pre
@@ -111,8 +146,9 @@ export function BlogLessonViewer({
                       key={index}
                       className="block w-fit text-primary underline underline-offset-4"
                       href={match[2]}
-                      target="_blank"
-                      rel="noreferrer"
+                      target={match[2].startsWith('/') ? undefined : '_blank'}
+                      rel={match[2].startsWith('/') ? undefined : 'noreferrer'}
+                      download={match[2].startsWith('/') || undefined}
                     >
                       {match[1]}
                     </a>

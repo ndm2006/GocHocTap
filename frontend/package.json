@@ -8,6 +8,9 @@
     "dev:demo": "pnpm run dev",
     "dev:live": "vite",
     "build": "tsc -b && vite build",
+    "build:cloudflare": "tsc -b && vite build --mode cloudflare",
+    "dev:cloudflare": "wrangler dev",
+    "deploy:cloudflare": "pnpm build:cloudflare && wrangler deploy",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -51,6 +54,7 @@
     "prettier": "^3.9.4",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.62.1",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "wrangler": "^4.171.0"
   }
 }

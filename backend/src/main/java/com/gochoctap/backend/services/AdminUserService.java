@@ -14,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,14 +26,17 @@ public class AdminUserService {
   private final UserRepository userRepository;
   private final RoleRepository roleRepository;
   private final UserRoleRepository userRoleRepository;
+  private final JdbcClient jdbc;
 
   public AdminUserService(
       UserRepository userRepository,
       RoleRepository roleRepository,
-      UserRoleRepository userRoleRepository) {
+      UserRoleRepository userRoleRepository,
+      JdbcClient jdbc) {
     this.userRepository = userRepository;
     this.roleRepository = roleRepository;
     this.userRoleRepository = userRoleRepository;
+    this.jdbc = jdbc;
   }
 
   @Transactional(readOnly = true)
@@ -97,5 +101,22 @@ public class AdminUserService {
 
     UserRole newRole = new UserRole(user, role);
     userRoleRepository.save(newRole);
+    var actor =
+        actorId.equals(targetUserId) ? user : userRepository.findById(actorId).orElseThrow();
+    jdbc.sql(
+            """
+        INSERT INTO role_audit (actor_name, target_name, previous_roles, next_role)
+        VALUES (:actor, :target, :before, :after)
+        """)
+        .param("actor", actor.getDisplayName())
+        .param("target", user.getDisplayName())
+        .param(
+            "before",
+            existingRoles.stream()
+                .map(item -> item.getRole().getName())
+                .sorted()
+                .collect(java.util.stream.Collectors.joining(",")))
+        .param("after", roleName)
+        .update();
   }
 }

@@ -14,6 +14,7 @@ import { BookOpen } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { isDemo } from '@/lib/demo';
 
 type EnrolledCourse = CourseDto & {
   progress?: CourseProgressDto;
@@ -30,8 +31,8 @@ export const Dashboard = () => {
   const [sessions, setSessions] = useState<MyTestSessionDto[]>([]);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  const fetchData = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     setError(null);
     setSessionsError(null);
 
@@ -95,6 +96,24 @@ export const Dashboard = () => {
     }
   }, [auth?.isAuthenticated, fetchData]);
 
+  useEffect(() => {
+    if (isDemo || !auth?.isAuthenticated) return;
+    let refreshing = false;
+    const refresh = () => {
+      if (refreshing || document.visibilityState !== 'visible') return;
+      refreshing = true;
+      void fetchData(true).finally(() => {
+        refreshing = false;
+      });
+    };
+    const interval = window.setInterval(refresh, 8000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [auth?.isAuthenticated, fetchData]);
+
   if (auth === null) {
     return (
       <div className="flex h-[calc(100vh-4rem)] items-center justify-center">
@@ -113,7 +132,7 @@ export const Dashboard = () => {
     <PageShell>
       <SectionHeader
         title="Khóa của tôi"
-        description="Danh sách các khóa học bạn đã đăng ký."
+        description="Xem các khóa đã vào học, tiến độ bài học và kết quả quiz."
         action={
           <Button asChild>
             <Link to={ROUTES.COURSES}>Khám phá thêm khóa học</Link>
@@ -129,13 +148,13 @@ export const Dashboard = () => {
         </div>
       )}
 
-      {error && <ErrorState message={error} onRetry={fetchData} />}
+      {error && <ErrorState message={error} onRetry={() => void fetchData()} />}
 
       {!loading && !error && courses.length === 0 && (
         <EmptyState
           icon={BookOpen}
           title="Chưa có khóa học nào"
-          description="Bạn chưa đăng ký khóa học nào. Hãy khám phá và bắt đầu học ngay!"
+          description="Đánh dấu một bài đã học để thấy khóa công khai ở đây."
           action={
             <Button asChild>
               <Link to={ROUTES.COURSES}>Khám phá khóa học</Link>
@@ -161,8 +180,7 @@ export const Dashboard = () => {
                   <div className="mt-4 space-y-2">
                     <div className="flex justify-between text-xs text-muted-foreground">
                       <span>
-                        Hoàn thành {course.progress.completedLessons}/{course.progress.totalLessons}{' '}
-                        bài
+                        Đã học {course.progress.completedLessons}/{course.progress.totalLessons} bài
                       </span>
                       <span className="font-medium text-primary">
                         {Math.round(course.progress.percent)}%
@@ -194,7 +212,7 @@ export const Dashboard = () => {
         </div>
       )}
 
-      {sessionsError && <ErrorState message={sessionsError} onRetry={fetchData} />}
+      {sessionsError && <ErrorState message={sessionsError} onRetry={() => void fetchData()} />}
     </PageShell>
   );
 };

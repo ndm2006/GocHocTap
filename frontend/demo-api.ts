@@ -1,28 +1,13 @@
 import { extractEmbed } from './src/lib/lesson-video';
-import { readFileSync } from 'node:fs';
+import { spendingCsv } from './demo-courses';
+import { sampleCatalog } from './sample-catalog';
+import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
-import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Plugin } from 'vite';
 import type { AccessStatus, CourseDto, LessonDetailDto, ModuleDto } from './src/types/course';
 import type { FileDto } from './src/types/file';
-import type { TestQuestionDto } from './src/types/question';
+import type { TestQuestionDto, TestSessionSummaryDto } from './src/types/question';
 import type { AnnouncementDto, NotificationDto } from './src/types/notification';
 import type { PageResponse } from './src/types/api';
-
-interface SeedCourse {
-  title: string;
-  description: string;
-  modules: { title: string; lessons: { title: string; content: string }[] }[];
-  questions: Pick<TestQuestionDto, 'statement' | 'choices' | 'correctChoice'>[];
-}
-
-interface CurriculumCourse extends Omit<SeedCourse, 'questions'> {
-  chapterNumber: number;
-  shortTitle: string;
-  sourceUrl: string;
-  objectives: string[];
-  previousTitle: string;
-}
 
 interface DemoModule extends Omit<ModuleDto, 'lessons'> {
   lessons: LessonDetailDto[];
@@ -40,6 +25,13 @@ const stamp = () => {
   return { createdAt: now, updatedAt: now };
 };
 
+const foldSearch = (text: string) =>
+  text
+    .toLocaleLowerCase('vi')
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .replaceAll('đ', 'd');
+
 class DemoError extends Error {
   status: number;
 
@@ -53,14 +45,31 @@ function check(condition: unknown, status: number): asserts condition {
   if (!condition) throw new DemoError(status);
 }
 
-async function readBody<T>(request: IncomingMessage): Promise<T> {
-  let body = '';
-  for await (const chunk of request) {
-    body += chunk;
-    check(body.length <= 256_000, 413);
+async function readBytes(request: Request, limit: number) {
+  const reader = request.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  if (reader) {
+    try {
+      for (let part = await reader.read(); !part.done; part = await reader.read()) {
+        length += part.value.byteLength;
+        if (length > limit) {
+          void reader.cancel().catch(() => undefined);
+          throw new DemoError(413);
+        }
+        chunks.push(part.value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
   }
+  return Buffer.concat(chunks, length);
+}
+
+async function readBody<T>(request: Request): Promise<T> {
+  const body = await readBytes(request, 256_000);
   try {
-    return JSON.parse(body) as T;
+    return JSON.parse(body.toString('utf8')) as T;
   } catch {
     throw new DemoError(400);
   }
@@ -68,21 +77,15 @@ async function readBody<T>(request: IncomingMessage): Promise<T> {
 
 interface DemoFile {
   metadata: FileDto;
-  bytes: Buffer;
+  bytes: Uint8Array;
 }
 
-async function readUpload(request: IncomingMessage, thumbnail: boolean): Promise<DemoFile> {
-  const contentType = request.headers['content-type'];
+async function readUpload(request: Request, thumbnail: boolean, cap: number): Promise<DemoFile> {
+  const contentType = request.headers.get('content-type');
   check(contentType?.startsWith('multipart/form-data;'), 415);
-  const maxBytes = (thumbnail ? 5 : 50) * 1024 * 1024;
-  const chunks: Buffer[] = [];
-  let length = 0;
-  for await (const chunk of request) {
-    length += chunk.length;
-    if (length <= maxBytes + 64 * 1024) chunks.push(chunk);
-  }
-  check(length <= maxBytes + 64 * 1024, 413);
-  const body = await new Response(new Uint8Array(Buffer.concat(chunks)), {
+  const maxBytes = Math.min(cap, (thumbnail ? 5 : 50) * 1024 * 1024);
+  const bytesIn = await readBytes(request, maxBytes + 64 * 1024);
+  const body = await new Response(new Uint8Array(bytesIn), {
     headers: { 'Content-Type': contentType as string },
   })
     .formData()
@@ -147,25 +150,7 @@ function move<T extends { id: string; order: number }>(items: T[], id: string, d
   items.forEach((item, order) => (item.order = order));
 }
 
-export function demoApi(): Plugin {
-  const migration = readFileSync(
-    new URL(
-      '../backend/src/main/resources/db/migration/V202606090900_1__seed_software_engineering_courses.sql',
-      import.meta.url,
-    ),
-    'utf8',
-  );
-  const catalog = migration.split('$catalog$')[1];
-  if (!catalog) throw new Error('Không tìm thấy dữ liệu mẫu Flyway.');
-  const seed: SeedCourse[] = JSON.parse(catalog);
-  const curriculumSql = readFileSync(
-    new URL(
-      '../backend/src/main/resources/db/migration/V202611280900_1__expand_applied_software_engineering_curriculum.sql',
-      import.meta.url,
-    ),
-    'utf8',
-  );
-  const curriculum: CurriculumCourse[] = JSON.parse(curriculumSql.split('$curriculum$')[1]);
+export function createDemoApi({ hosted = false } = {}) {
   const teacher = {
     id: 'demo-teacher',
     displayName: 'Giảng viên mẫu',
@@ -180,16 +165,83 @@ export function demoApi(): Plugin {
     email: 'student@example.org',
     username: 'hoc_vien_mau',
   };
+  const admin = {
+    id: 'demo-admin',
+    displayName: 'Quản trị mẫu',
+    email: 'admin@example.org',
+    username: 'quan_tri_mau',
+    avatarUrl: null,
+  };
+  const sampleStudents = [
+    'Minh Anh',
+    'Gia Hân',
+    'Hoàng Nam',
+    'Khánh Linh',
+    'Tuấn Kiệt',
+    'An Vy',
+  ].map((displayName, index) => ({
+    id: 'sample-' + index,
+    displayName,
+    username: 'hoc_vien_' + (index + 1),
+    avatarUrl: null,
+    email: 'learner' + (index + 1) + '@example.org',
+    roles: ['student'],
+  }));
+  const fixedUsers = [
+    { user: admin, role: 'admin' },
+    { user: teacher, role: 'teacher' },
+    { user: student, role: 'student' },
+  ];
+  const audit: {
+    id: string;
+    actor: string;
+    target: string;
+    before: string;
+    after: string;
+    at: string;
+  }[] = [];
   const courses: CourseDto[] = [];
+  const sections = new Map<
+    string,
+    { id: string; courseId: string; title: string; members: Set<string> }
+  >([
+    [
+      'sample-class-a',
+      {
+        id: 'sample-class-a',
+        courseId: 'demo-course-1',
+        title: 'Bảng tính · Lớp A',
+        members: new Set(['sample-0', 'sample-1']),
+      },
+    ],
+    [
+      'sample-class-b',
+      {
+        id: 'sample-class-b',
+        courseId: 'demo-course-1',
+        title: 'Bảng tính · Lớp B',
+        members: new Set(['sample-2', 'sample-3']),
+      },
+    ],
+  ]);
   const modules: DemoModule[] = [];
   const questions = new Map<string, TestQuestionDto[]>();
-  const enrollment = new Map<string, AccessStatus>([
-    ['demo-course-1', 'enrolled'],
-    ['demo-course-2', 'requested'],
-  ]);
-  const completed = new Set<string>(['demo-course-1-chapter-1-lesson-1']);
+  const enrollment = new Map<string, AccessStatus>();
+  const requestDates = new Map<string, string>();
+  const completed = new Map<string, string>();
   const announcements = new Map<string, AnnouncementDto[]>();
   const inbox: NotificationDto[] = [];
+  const practice = new Map<
+    string,
+    {
+      userId: string;
+      name: string;
+      work: string;
+      feedback: string | null;
+      submittedAt: string;
+      reviewedAt: string | null;
+    }
+  >();
   const pendingLessonReminders = new Set<string>();
 
   function notify(
@@ -202,7 +254,12 @@ export function demoApi(): Plugin {
     if (
       kind !== 'APPROVED' &&
       kind !== 'REJECTED' &&
-      (!course.isPublished || enrollment.get(course.id) !== 'enrolled')
+      (!course.isPublished ||
+        (course.requiresApproval
+          ? enrollment.get(course.id) !== 'enrolled'
+          : !getCourseLessons(course.id).some(
+              ({ id }) => completed.has(id) || sessions.get(id)?.result,
+            )))
     )
       return;
     inbox.unshift({
@@ -237,35 +294,38 @@ export function demoApi(): Plugin {
     }
   >();
 
-  curriculum.forEach((item, index) => {
-    const previous = seed.find(({ title }) => title === item.previousTitle);
-    if (!previous) throw new Error('Không tìm thấy quiz của chương ' + item.chapterNumber);
-    const courseModules = [...item.modules, ...previous.modules];
-    const courseId = 'demo-course-' + (index + 1);
+  sampleCatalog.forEach((item, index) => {
+    const courseId = 'demo-course-' + item.position;
     courses.push({
       id: courseId,
       title: item.title,
       description: item.description,
       isPublished: true,
-      chapterNumber: item.chapterNumber,
+      requiresApproval: item.requiresApproval,
       shortTitle: item.shortTitle,
-      sourceUrl: item.sourceUrl,
+      sampleCatalogPosition: item.position,
       learningObjectives: item.objectives.join('\n'),
       author: teacher,
       ...stamp(),
     });
-    courseModules.forEach((chapter, order) => {
+    item.modules.forEach((chapter, order) => {
       const moduleId = courseId + '-chapter-' + (order + 1);
-      const lessons: LessonDetailDto[] = chapter.lessons.map(({ title, content }, order) => ({
-        id: moduleId + '-lesson-' + (order + 1),
-        title,
-        type: 'blog',
-        order,
-        moduleId,
-        blog: { content },
-        ...stamp(),
-      }));
-      if (order === courseModules.length - 1) {
+      const lessons: LessonDetailDto[] = chapter.lessons.map(
+        ({ title, content, acceptsPracticeSubmission }, order) => ({
+          id:
+            index === 0 && chapter === item.modules[1] && order === 0
+              ? courseId + '-chapter-1-lesson-3'
+              : moduleId + '-lesson-' + (order + 1),
+          title,
+          type: 'blog',
+          acceptsPracticeSubmission,
+          order,
+          moduleId,
+          blog: { content },
+          ...stamp(),
+        }),
+      );
+      if (order === item.modules.length - 1) {
         const id = courseId + '-quiz';
         lessons.push({
           id,
@@ -278,7 +338,7 @@ export function demoApi(): Plugin {
         });
         questions.set(
           id,
-          previous.questions.map((question, order) => ({
+          item.questions.map((question, order) => ({
             ...question,
             id: id + '-question-' + (order + 1),
             order,
@@ -288,6 +348,13 @@ export function demoApi(): Plugin {
       modules.push({ id: moduleId, courseId, title: chapter.title, order, lessons, ...stamp() });
     });
   });
+
+  const workshops = courses
+    .filter(({ id }) => id === 'demo-course-1' || id === 'demo-course-12')
+    .map((course) => ({
+      course: { ...course },
+      module: modules.filter(({ courseId }) => courseId === course.id).at(-1)!,
+    }));
 
   const getCourse = (id: string) => {
     const course = courses.find((item) => item.id === id);
@@ -330,24 +397,164 @@ export function demoApi(): Plugin {
   const uploads = new Map<string, DemoFile>();
   const thumbnails = new Map<string, DemoFile>();
   const attachments = new Map<string, { course: CourseDto; ids: Set<string> }>();
+  const csv = Buffer.from(spendingCsv);
+  const sampleFile: FileDto = {
+    id: 'demo-spending-csv',
+    filename: 'bang-chi-tieu-mau.csv',
+    originalName: 'bang-chi-tieu-mau.csv',
+    url: '/api/files/serve/demo-spending-csv',
+    mimeType: 'text/csv; charset=utf-8',
+    sizeBytes: String(csv.length),
+  };
+  uploads.set(sampleFile.id, { metadata: sampleFile, bytes: csv });
+  attachments.set('lessons/demo-course-1-chapter-1-lesson-1', {
+    course: getCourse('demo-course-1'),
+    ids: new Set([sampleFile.id]),
+  });
+
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86400000).toISOString();
+  const exampleActivity = [
+    { userIndex: 0, courseId: 'demo-course-1', lessonCount: 3, score: 100, at: daysAgo(2) },
+    { userIndex: 1, courseId: 'demo-course-1', lessonCount: 3, score: 67, at: daysAgo(6) },
+    { userIndex: 2, courseId: 'demo-course-1', lessonCount: 2, score: null, at: daysAgo(9) },
+    { userIndex: 3, courseId: 'demo-course-1', lessonCount: 1, score: null, at: daysAgo(13) },
+    { userIndex: 4, courseId: 'demo-course-2', lessonCount: 1, score: null, at: daysAgo(19) },
+    { userIndex: 5, courseId: 'demo-course-2', lessonCount: 0, score: null, at: null },
+    { userIndex: 1, courseId: 'demo-course-2', lessonCount: 2, score: 100, at: daysAgo(23) },
+  ].map((item) => {
+    const lessons = getCourseLessons(item.courseId).filter(({ type }) => type !== 'test');
+    return { ...item, lessonIds: lessons.slice(0, item.lessonCount).map(({ id }) => id) };
+  });
+
+  function getCourseLessons(courseId: string) {
+    return modules
+      .filter((module) => module.courseId === courseId)
+      .flatMap(({ lessons }) => lessons);
+  }
+
+  function sampleSubmissions() {
+    return exampleActivity.flatMap(({ userIndex, courseId, score, at }) => {
+      const quiz = getCourseLessons(courseId).find(
+        ({ id, type }) => type === 'test' && id === courseId + '-quiz',
+      );
+      if (!quiz || score === null || !at) return [];
+      const profile = sampleStudents[userIndex];
+      const totalQuestions = questions.get(quiz.id)?.length ?? 1;
+      const correctCount = Math.round((score * totalQuestions) / 100);
+      return [
+        {
+          id: quiz.id + '-' + profile.id,
+          testId: quiz.id,
+          profile,
+          result: {
+            score: (correctCount * 100) / totalQuestions,
+            correctCount,
+            totalQuestions,
+            submittedAt: at,
+          },
+          startedAt: new Date(Date.parse(at) - 180000).toISOString(),
+        },
+      ];
+    });
+  }
+
+  function courseReport(course: CourseDto, sectionId: string | null) {
+    const courseSections = [...sections.values()].filter(({ courseId }) => courseId === course.id);
+    const section = sectionId ? courseSections.find(({ id }) => id === sectionId) : undefined;
+    if (sectionId) check(section, 404);
+    const memberIds = new Set(courseSections.flatMap(({ members }) => [...members]));
+    const lessons = getCourseLessons(course.id);
+    const reading = lessons.filter(({ type }) => type !== 'test');
+    const quiz = lessons.find(({ type }) => type === 'test');
+    const held = quiz ? sessions.get(quiz.id)?.result : undefined;
+    const lessonIds = reading.filter(({ id }) => completed.has(id)).map(({ id }) => id);
+    const latest = [...completed].filter(([id]) => lessonIds.includes(id)).map(([, at]) => at);
+    if (held) latest.push(held.submittedAt);
+    const lastActivity = latest.sort().at(-1);
+    const sampleScores = new Map(
+      sampleSubmissions()
+        .filter(({ testId }) => testId === quiz?.id)
+        .map(({ profile, result }) => [profile.id, result.score]),
+    );
+    const roster = exampleActivity
+      .filter(({ courseId, at }) => courseId === course.id && (course.requiresApproval || at))
+      .map(({ userIndex, lessonIds: ids, at }) => ({
+        id: sampleStudents[userIndex].id,
+        name: sampleStudents[userIndex].displayName,
+        lessonIds: ids.filter((id) => reading.some((lesson) => lesson.id === id)),
+        score: sampleScores.get(sampleStudents[userIndex].id) ?? null,
+        lastActivity: at,
+      }));
+    if (
+      course.requiresApproval
+        ? enrollment.get(course.id) === 'enrolled'
+        : lastActivity || memberIds.has(student.id)
+    ) {
+      roster.push({
+        id: student.id,
+        name: student.displayName,
+        lessonIds,
+        score: held?.score ?? null,
+        lastActivity: lastActivity ?? null,
+      });
+    }
+    for (const profile of sampleStudents) {
+      if (memberIds.has(profile.id) && !roster.some(({ id }) => id === profile.id)) {
+        roster.push({
+          id: profile.id,
+          name: profile.displayName,
+          lessonIds: [],
+          score: null,
+          lastActivity: null,
+        });
+      }
+    }
+    const learners = section ? roster.filter(({ id }) => section.members.has(id)) : roster;
+    return {
+      course,
+      pending: Number(course.requiresApproval && enrollment.get(course.id) === 'requested'),
+      lessons: reading.map(({ id, title }) => ({
+        id,
+        title,
+        count: learners.filter((learner) => learner.lessonIds.includes(id)).length,
+      })),
+      learners,
+      sections: courseSections.map(({ id, title }) => ({ id, title })),
+      quizId: quiz?.id ?? null,
+    };
+  }
 
   const linked = (fileId: string) => [...attachments.values()].some(({ ids }) => ids.has(fileId));
 
-  async function handle(request: IncomingMessage, response: ServerResponse, url: URL) {
+  async function handle(request: Request) {
+    const url = new URL(request.url);
     const [, , resource, id, action, key, operation] = url.pathname.split('/');
     const method = request.method;
-    const role = request.headers.cookie?.match(
-      /(?:^|;\s*)gochoctap_demo=(student|teacher)(?:;|$)/,
+    const cookie = request.headers.get('cookie') ?? '';
+    const browserRole = cookie.match(
+      /(?:^|;\s*)gochoctap_demo=(student|teacher|admin)(?:;|$)/,
     )?.[1];
-    const user = role === 'teacher' ? teacher : role === 'student' ? student : undefined;
+    const candidate = request.headers.get('X-GHT-Tab') ?? url.searchParams.get('ght_tab');
+    const tab = candidate && /^[0-9a-f-]{36}$/.test(candidate) ? candidate : null;
+    const tabCookie = tab && 'gochoctap_demo_' + tab;
+    const tabRole = tabCookie
+      ? cookie.match(
+          new RegExp('(?:^|;\\s*)' + tabCookie + '=(student|teacher|admin|guest)(?:;|$)'),
+        )?.[1]
+      : undefined;
+    const activeRole = tabRole ?? browserRole;
+    const role = activeRole === 'guest' ? undefined : activeRole;
+    const user = fixedUsers.find((entry) => entry.role === role)?.user;
     const isTeacher = role === 'teacher';
-    const reply = (data: unknown, status = 200) => {
-      response.writeHead(status, {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store',
-      });
-      response.end(JSON.stringify(data));
-    };
+    const permissions = isTeacher ? '18' : role === 'admin' ? '1' : '36';
+    const reply = (data: unknown, status = 200) =>
+      Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+    const roleCookie = (value: string, name = 'gochoctap_demo') =>
+      name +
+      '=' +
+      value +
+      '; Path=/; HttpOnly; SameSite=Lax' +
+      (url.protocol === 'https:' ? '; Secure' : '');
     const requireUser = () => check(user, 401);
     const requireTeacher = () => {
       requireUser();
@@ -355,44 +562,62 @@ export function demoApi(): Plugin {
     };
     const requireStudent = () => {
       requireUser();
-      check(!isTeacher, 403);
+      check(role === 'student', 403);
     };
-    const requireCourseAccess = (course: CourseDto) => {
-      requireUser();
-      check(isTeacher || (course.isPublished && enrollment.get(course.id) === 'enrolled'), 403);
-    };
+    const canReadCourse = (course: CourseDto) =>
+      isTeacher ||
+      (course.isPublished &&
+        (!course.requiresApproval ||
+          (role === 'student' && enrollment.get(course.id) === 'enrolled')));
+    const requireCourseAccess = (course: CourseDto) =>
+      check(canReadCourse(course), user ? 403 : 401);
 
     const sendFile = ({ metadata, bytes }: DemoFile, inline: boolean) => {
       const filename = encodeURIComponent(metadata.originalName).replace(
         /['()*]/g,
         (char) => '%' + char.charCodeAt(0).toString(16).toUpperCase(),
       );
-      response.writeHead(200, {
-        'Content-Type': metadata.mimeType,
-        'Content-Length': bytes.length,
-        'Content-Disposition':
-          (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + filename,
-        'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'no-store',
+      return new Response(new Uint8Array(bytes), {
+        headers: {
+          'Content-Type': metadata.mimeType,
+          'Content-Length': String(bytes.length),
+          'Content-Disposition':
+            (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + filename,
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'no-store',
+          'Content-Security-Policy': "sandbox; default-src 'none'",
+        },
       });
-      response.end(bytes);
     };
 
     if (resource === 'demo-login' && method === 'POST') {
-      check(id === 'student' || id === 'teacher', 400);
-      response.writeHead(303, {
-        Location: id === 'teacher' ? '/instructor' : '/dashboard',
-        'Set-Cookie': 'gochoctap_demo=' + id + '; Path=/; HttpOnly; SameSite=Lax',
+      check(id === 'student' || id === 'teacher' || id === 'admin', 400);
+      const redirect = URL.parse(url.searchParams.get('redirect') ?? '/', url.origin);
+      const studentHome =
+        redirect?.origin === url.origin && /^\/courses(?:\/|$)/.test(redirect.pathname)
+          ? redirect.pathname + redirect.search + redirect.hash
+          : '/dashboard';
+      const response = new Response(null, {
+        status: 303,
+        headers: {
+          Location: id === 'teacher' ? '/instructor' : id === 'admin' ? '/admin' : studentHome,
+          'Set-Cookie': roleCookie(id),
+          'Cache-Control': 'no-store',
+        },
       });
-      response.end();
-      return;
+      if (tabCookie) response.headers.append('Set-Cookie', roleCookie(id, tabCookie));
+      return response;
     }
     if (resource === 'users' && id === 'me' && method === 'GET') {
-      return reply(
+      const response = reply(
         user
-          ? { ...user, authenticated: true, roles: [role], permissions: isTeacher ? '18' : '36' }
+          ? { ...user, authenticated: true, roles: [role], permissions }
           : { authenticated: false },
       );
+      if (tabCookie && !tabRole) {
+        response.headers.append('Set-Cookie', roleCookie(browserRole ?? 'guest', tabCookie));
+      }
+      return response;
     }
     if (resource === 'users' && id === 'me' && method === 'PATCH') {
       check(user, 401);
@@ -403,26 +628,98 @@ export function demoApi(): Plugin {
         typeof body.username === 'string' ? body.username.toLowerCase() : user.username;
       check(displayName.length >= 2 && displayName.length <= 100, 400);
       check(/^[a-z0-9_]{3,30}$/.test(username), 400);
-      check((isTeacher ? student : teacher).username !== username, 409);
+      check(
+        ![...fixedUsers.map((entry) => entry.user), ...sampleStudents].some(
+          (profile) => profile.id !== user.id && profile.username === username,
+        ),
+        409,
+      );
       user.displayName = displayName;
       user.username = username;
       return reply({
         ...user,
         authenticated: true,
         roles: [role],
-        permissions: isTeacher ? '18' : '36',
+        permissions,
       });
     }
     if (resource === 'admin') {
       requireUser();
-      throw new DemoError(403);
+      check(role === 'admin', 403);
+      const people = [
+        ...fixedUsers.map(({ user, role }) => ({
+          ...user,
+          roles: [role],
+          lastAdministrator: role === 'admin',
+          roleLocked: true,
+        })),
+        ...sampleStudents.map((profile) => ({ ...profile, lastAdministrator: false })),
+      ];
+      if (id === 'users' && !action && method === 'GET')
+        return reply(page(people, url.searchParams));
+      if (id === 'users' && key === 'role' && method === 'PUT') {
+        const target = sampleStudents.find((profile) => profile.id === action);
+        check(target, 403);
+        const { role: next } = await readBody<{ role: string }>(request);
+        check(['student', 'teacher', 'admin'].includes(next), 400);
+        const [before] = target.roles;
+        if (next !== before) {
+          target.roles = [next];
+          audit.unshift({
+            id: randomUUID(),
+            actor: admin.displayName,
+            target: target.displayName,
+            before,
+            after: next,
+            at: stamp().createdAt,
+          });
+        }
+        return reply(null);
+      }
+      if (id === 'overview' && method === 'GET') {
+        const events = [
+          ...exampleActivity.flatMap(({ userIndex, at }) =>
+            at ? [{ id: sampleStudents[userIndex].id, at }] : [],
+          ),
+          ...[...completed.values()].map((at) => ({ id: student.id, at })),
+          ...[...sessions.values()].flatMap(({ result }) =>
+            result ? [{ id: student.id, at: result.submittedAt }] : [],
+          ),
+        ];
+        const weeks = [3, 2, 1, 0].map((offset) => {
+          const end = Date.now() - offset * 7 * 86400000;
+          const start = end - 7 * 86400000;
+          const ids = new Set(
+            events
+              .filter(({ at }) => {
+                const date = Date.parse(at);
+                return date >= start && (offset === 0 ? date <= end : date < end);
+              })
+              .map(({ id }) => id),
+          );
+          return { offset, count: ids.size };
+        });
+        return reply({
+          users: people.length,
+          classCount: sections.size,
+          roles: ['student', 'teacher', 'admin'].map((role) => ({
+            role,
+            count: people.filter(({ roles }) => roles.includes(role)).length,
+          })),
+          courses,
+          weeks,
+          audit,
+        });
+      }
+      throw new DemoError(404);
     }
     if (resource === 'logout' && method === 'POST') {
-      response.setHeader(
-        'Set-Cookie',
-        'gochoctap_demo=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax',
-      );
-      return reply(null);
+      const response = reply(null);
+      if (tabCookie) response.headers.append('Set-Cookie', roleCookie('guest', tabCookie));
+      if (!tabCookie || (role && role === browserRole)) {
+        response.headers.append('Set-Cookie', roleCookie('') + '; Max-Age=0');
+      }
+      return response;
     }
 
     if (resource === 'push' && id === 'settings' && method === 'GET') {
@@ -431,17 +728,19 @@ export function demoApi(): Plugin {
     }
     if (resource === 'notifications') {
       requireUser();
-      const items = isTeacher
-        ? []
-        : inbox.filter((item) =>
-            courses.some(
-              (course) =>
-                course.id === item.courseId &&
-                (item.kind === 'APPROVED' ||
-                  item.kind === 'REJECTED' ||
-                  (course.isPublished && enrollment.get(course.id) === 'enrolled')),
-            ),
-          );
+      const items =
+        role !== 'student'
+          ? []
+          : inbox.filter((item) =>
+              courses.some(
+                (course) =>
+                  course.id === item.courseId &&
+                  (item.kind === 'APPROVED' ||
+                    item.kind === 'REJECTED' ||
+                    (course.isPublished &&
+                      (!course.requiresApproval || enrollment.get(course.id) === 'enrolled'))),
+              ),
+            );
       if (method === 'PATCH' && (id === 'read' || action === 'read')) {
         items
           .filter((item) => id === 'read' || item.id === id)
@@ -459,10 +758,9 @@ export function demoApi(): Plugin {
     }
 
     if (resource === 'files') {
-      requireUser();
       if (id === 'upload' && method === 'POST') {
         requireTeacher();
-        const file = await readUpload(request, false);
+        const file = await readUpload(request, false, hosted ? 128 * 1024 : Infinity);
         uploads.set(file.metadata.id, file);
         return reply(file.metadata, 201);
       }
@@ -472,10 +770,9 @@ export function demoApi(): Plugin {
         check(
           isTeacher ||
             [...attachments.values()].some(
-              ({ course, ids }) =>
-                ids.has(action) && course.isPublished && enrollment.get(course.id) === 'enrolled',
+              ({ course, ids }) => ids.has(action) && canReadCourse(course),
             ),
-          403,
+          user ? 403 : 401,
         );
         return sendFile(file, false);
       }
@@ -512,19 +809,41 @@ export function demoApi(): Plugin {
     }
 
     if (resource === 'courses') {
+      if (id === 'pending-access-requests' && !action && method === 'GET') {
+        requireTeacher();
+        return reply(
+          courses
+            .filter(
+              (course) =>
+                course.isPublished &&
+                course.requiresApproval &&
+                enrollment.get(course.id) === 'requested',
+            )
+            .map(({ id: courseId, title }) => ({ courseId, title, pending: 1 })),
+        );
+      }
       if (!id && method === 'GET') {
         const own = url.searchParams.get('own') === 'true';
         const enrolled = url.searchParams.get('enrolled') === 'true';
         if (own) requireTeacher();
         if (enrolled) requireStudent();
-        const search = url.searchParams.get('search')?.trim().toLocaleLowerCase('vi') || '';
+        const search = foldSearch(url.searchParams.get('search')?.trim() ?? '');
+        const approval = url.searchParams.get('requiresApproval');
         return reply(
           page(
             courses.filter(
               (course) =>
                 (own || course.isPublished) &&
-                (!enrolled || enrollment.get(course.id) === 'enrolled') &&
-                (course.title + ' ' + course.description).toLocaleLowerCase('vi').includes(search),
+                (!enrolled ||
+                  (course.requiresApproval
+                    ? enrollment.get(course.id) === 'enrolled'
+                    : getCourseLessons(course.id).some(
+                        ({ id }) => completed.has(id) || sessions.get(id)?.result,
+                      ))) &&
+                (approval === null || String(course.requiresApproval) === approval) &&
+                [course.title, course.author.displayName].some((field) =>
+                  foldSearch(field).includes(search),
+                ),
             ),
             url.searchParams,
           ),
@@ -540,12 +859,64 @@ export function demoApi(): Plugin {
           description,
           author: teacher,
           isPublished: false,
+          requiresApproval: true,
           ...stamp(),
         };
         courses.unshift(course);
         return reply(course, 201);
       }
       const course = getCourse(id);
+      if (action === 'report' && method === 'GET') {
+        requireTeacher();
+        check(course.author.id === user?.id, 403);
+        return reply(courseReport(course, url.searchParams.get('section')));
+      }
+      if (action === 'sections') {
+        requireTeacher();
+        check(course.author.id === user?.id, 403);
+        if (!key && method === 'POST') {
+          const { title: raw } = await readBody<{ title?: string }>(request);
+          const title = typeof raw === 'string' ? raw.trim() : '';
+          check(title.length > 0 && title.length <= 120, 400);
+          check(
+            ![...sections.values()].some(
+              (item) =>
+                item.courseId === id &&
+                item.title.toLocaleLowerCase('vi') === title.toLocaleLowerCase('vi'),
+            ),
+            409,
+          );
+          const sectionId = randomUUID();
+          sections.set(sectionId, { id: sectionId, courseId: id, title, members: new Set() });
+          return reply({ id: sectionId, title }, 201);
+        }
+        const section = sections.get(key);
+        check(section && section.courseId === id && operation === 'members', 404);
+        const memberId = url.pathname.split('/')[7];
+        if (method === 'DELETE' && memberId) {
+          section.members.delete(memberId);
+          return new Response(null, { status: 204 });
+        }
+        check(method === 'POST' && !memberId, 405);
+        const { email } = await readBody<{ email?: string }>(request);
+        const profile = [
+          student,
+          ...sampleStudents.filter(({ roles }) => roles.includes('student')),
+        ].find(
+          (item) => item.email === (typeof email === 'string' ? email.trim().toLowerCase() : ''),
+        );
+        check(profile, 404);
+        if (course.requiresApproval) {
+          check(
+            profile.id === student.id
+              ? enrollment.get(id) === 'enrolled'
+              : courseReport(course, null).learners.some((learner) => learner.id === profile.id),
+            409,
+          );
+        }
+        section.members.add(profile.id);
+        return new Response(null, { status: 204 });
+      }
       if (action === 'thumbnail') {
         if (method === 'GET') {
           const file = thumbnails.get(id);
@@ -554,7 +925,7 @@ export function demoApi(): Plugin {
         }
         requireTeacher();
         if (method === 'PUT') {
-          const file = await readUpload(request, true);
+          const file = await readUpload(request, true, hosted ? 128 * 1024 : Infinity);
           thumbnails.set(id, file);
           course.thumbnailUrl = '/api/courses/' + id + '/thumbnail?v=' + file.metadata.id;
           return reply({ thumbnailUrl: course.thumbnailUrl });
@@ -572,10 +943,12 @@ export function demoApi(): Plugin {
       }
       if (!action && method === 'PATCH') {
         requireTeacher();
-        const { title, description, isPublished } = await readBody<Partial<CourseDto>>(request);
+        const { title, description, isPublished, requiresApproval } =
+          await readBody<Partial<CourseDto>>(request);
         course.title = title ?? course.title;
         course.description = description ?? course.description;
         course.isPublished = isPublished ?? course.isPublished;
+        course.requiresApproval = requiresApproval ?? course.requiresApproval;
         course.updatedAt = new Date().toISOString();
         return reply(course);
       }
@@ -587,13 +960,13 @@ export function demoApi(): Plugin {
         if (method === 'GET' && !key) {
           requireTeacher();
           return reply(
-            enrollment.get(id) === 'requested'
+            course.isPublished && course.requiresApproval && enrollment.get(id) === 'requested'
               ? [
                   {
                     userId: student.id,
                     userDisplayName: student.displayName,
                     courseId: id,
-                    requestedAt: course.createdAt,
+                    requestedAt: requestDates.get(id) ?? course.createdAt,
                   },
                 ]
               : [],
@@ -602,8 +975,10 @@ export function demoApi(): Plugin {
         if (method === 'POST' && !key) {
           requireStudent();
           check(course.isPublished, 404);
-          check(enrollment.get(id) !== 'enrolled', 409);
+          check(course.requiresApproval, 409);
+          check(!['requested', 'enrolled'].includes(enrollment.get(id) ?? 'none'), 409);
           enrollment.set(id, 'requested');
+          requestDates.set(id, stamp().createdAt);
           return reply(null, 201);
         }
         if (
@@ -611,8 +986,12 @@ export function demoApi(): Plugin {
           (method === 'DELETE' || (method === 'POST' && operation === 'approve'))
         ) {
           requireTeacher();
-          check(enrollment.get(id) === 'requested', 404);
+          check(
+            course.isPublished && course.requiresApproval && enrollment.get(id) === 'requested',
+            404,
+          );
           enrollment.set(id, method === 'DELETE' ? 'rejected' : 'enrolled');
+          requestDates.delete(id);
           notify(course, method === 'DELETE' ? 'REJECTED' : 'APPROVED', course.title);
           return reply(null);
         }
@@ -620,6 +999,7 @@ export function demoApi(): Plugin {
       if (action === 'announcements') {
         const items = announcements.get(id) ?? [];
         if (method === 'GET') {
+          requireUser();
           requireCourseAccess(course);
           if (!key) return reply(page(items, url.searchParams));
           const item = items.find(({ id }) => id === key);
@@ -681,7 +1061,7 @@ export function demoApi(): Plugin {
                   moduleId,
                   createdAt,
                   updatedAt,
-                  completed: !isTeacher && completed.has(id),
+                  completed: role === 'student' && completed.has(id),
                 }),
               ),
             })),
@@ -774,28 +1154,69 @@ export function demoApi(): Plugin {
 
     if (resource === 'lessons') {
       const { lesson, module } = getLesson(id);
+      if (action === 'practice') {
+        requireUser();
+        requireCourseAccess(getCourse(module.courseId));
+        check(lesson.acceptsPracticeSubmission, 404);
+        check(role === 'student' || isTeacher, 403);
+        const existing = practice.get(id);
+        if (method === 'GET' && !key) {
+          return reply(existing ? [{ ...existing, name: student.displayName }] : []);
+        }
+        check(method === 'PUT', 405);
+        const body = await readBody<{ text?: string; submittedAt?: string }>(request);
+        const work = typeof body.text === 'string' ? body.text.trim() : '';
+        if (isTeacher) {
+          check(existing && key === student.id && operation === 'feedback', 404);
+          check(existing.submittedAt === body.submittedAt, 409);
+          check(work.length > 0 && work.length <= 3000, 400);
+          existing.feedback = work;
+          existing.reviewedAt = stamp().createdAt;
+        } else {
+          check(!key && work.length > 0 && work.length <= 6000, 400);
+          if (work !== existing?.work)
+            practice.set(id, {
+              userId: student.id,
+              name: student.displayName,
+              work,
+              feedback: null,
+              submittedAt: stamp().createdAt,
+              reviewedAt: null,
+            });
+        }
+        return reply(null);
+      }
       if (!action && method === 'GET') {
         requireCourseAccess(getCourse(module.courseId));
-        return reply({ ...lesson, completed: !isTeacher && completed.has(id) });
+        return reply({ ...lesson, completed: role === 'student' && completed.has(id) });
       }
-      if (action === 'complete' && method === 'POST') {
+      if (action === 'complete' && (method === 'POST' || method === 'PUT')) {
         requireStudent();
         requireCourseAccess(getCourse(module.courseId));
         check(lesson.type !== 'test', 400);
-        if (completed.has(id)) completed.delete(id);
-        else completed.add(id);
+        const marking =
+          method === 'PUT' ? url.searchParams.get('completed') === 'true' : !completed.has(id);
+        if (!marking) completed.delete(id);
+        else if (!completed.has(id)) completed.set(id, stamp().createdAt);
         return reply({ completed: completed.has(id) });
       }
       requireTeacher();
       if (!action && method === 'PUT') {
-        const { title } = await readBody<{ title: string }>(request);
+        const { title, acceptsPracticeSubmission } = await readBody<{
+          title: string;
+          acceptsPracticeSubmission?: boolean;
+        }>(request);
         lesson.title = title;
+        if (lesson.type !== 'test' && typeof acceptsPracticeSubmission === 'boolean') {
+          lesson.acceptsPracticeSubmission = acceptsPracticeSubmission;
+        }
         return reply(lesson);
       }
       if (!action && method === 'DELETE') {
         module.lessons.splice(module.lessons.indexOf(lesson), 1);
         module.lessons.forEach((item, index) => (item.order = index));
         questions.delete(id);
+        practice.delete(id);
         return reply(null);
       }
       if (action === 'order' && method === 'PATCH') {
@@ -832,6 +1253,7 @@ export function demoApi(): Plugin {
         requireStudent();
         return reply(page(getMyResults(), url.searchParams));
       }
+      requireUser();
       const quiz = questions.get(id);
       check(quiz, 404);
       const { module, lesson } = getLesson(id);
@@ -884,10 +1306,19 @@ export function demoApi(): Plugin {
         if (method === 'GET') {
           requireTeacher();
           const session = sessions.get(id);
-          if (!session) return reply([]);
-          const { result } = session;
-          return reply([
-            {
+          const items: TestSessionSummaryDto[] = sampleSubmissions()
+            .filter(({ testId }) => testId === id)
+            .map((entry) => ({
+              sessionId: entry.id,
+              userId: entry.profile.id,
+              displayName: entry.profile.displayName,
+              startedAt: entry.startedAt,
+              isDone: true,
+              ...entry.result,
+            }));
+          if (session) {
+            const { result } = session;
+            items.unshift({
               sessionId: id,
               userId: student.id,
               displayName: student.displayName,
@@ -897,8 +1328,9 @@ export function demoApi(): Plugin {
               score: result?.score ?? null,
               correctCount: result?.correctCount ?? null,
               totalQuestions: result?.totalQuestions ?? null,
-            },
-          ]);
+            });
+          }
+          return reply(items);
         }
         if (method === 'POST') {
           requireStudent();
@@ -920,6 +1352,18 @@ export function demoApi(): Plugin {
       if (action === 'submission' && method === 'GET') {
         requireTeacher();
         const session = sessions.get(id);
+        const sample = sampleSubmissions().find((entry) => entry.id === id);
+        if (sample)
+          return reply({
+            displayName: sample.profile.displayName,
+            result: {
+              ...sample.result,
+              sessionId: id,
+              testId: sample.testId,
+              startedAt: sample.startedAt,
+            },
+            questionResults: null,
+          });
         check(session?.result, 404);
         return reply({
           displayName: student.displayName,
@@ -964,21 +1408,85 @@ export function demoApi(): Plugin {
     throw new DemoError(404);
   }
 
+  const state = {
+    teacher,
+    student,
+    admin,
+    sampleStudents,
+    audit,
+    courses,
+    sections,
+    modules,
+    questions,
+    enrollment,
+    requestDates,
+    completed,
+    announcements,
+    inbox,
+    practice,
+    pendingLessonReminders,
+    sessions,
+    uploads,
+    thumbnails,
+    attachments,
+  };
+
   return {
-    name: 'gochoctap-demo-api',
-    configureServer(server) {
-      server.middlewares.use((request, response, next) => {
-        const url = new URL(request.url || '/', 'http://localhost');
-        if (!url.pathname.startsWith('/api/')) return next();
-        void handle(request, response, url).catch((error: unknown) => {
-          const status = error instanceof DemoError ? error.status : 500;
-          response.writeHead(status, {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'no-store',
-          });
-          response.end(JSON.stringify({ status, message: 'Yêu cầu demo không thành công.' }));
-        });
-      });
+    snapshot: () => state,
+    restore(saved: typeof state) {
+      for (const key of Object.keys(state) as (keyof typeof state)[]) {
+        const current: unknown = state[key];
+        const value: unknown = saved[key];
+        if (current instanceof Map && value instanceof Map) {
+          current.clear();
+          for (const [id, entry] of value) current.set(id, entry);
+        } else if (current instanceof Set && value instanceof Set) {
+          current.clear();
+          for (const entry of value) current.add(entry);
+        } else if (Array.isArray(current) && Array.isArray(value)) {
+          current.splice(0, current.length, ...value);
+        } else if (current && typeof current === 'object') {
+          Object.assign(current, value);
+        }
+      }
+      for (const course of courses) if (course.author.id === teacher.id) course.author = teacher;
+      for (const { course: sample, module } of workshops) {
+        const course = courses.find(({ id }) => id === sample.id);
+        if (!course || modules.some(({ id }) => id === module.id)) continue;
+        const quizId = course.id + '-quiz';
+        const previous = modules.find((chapter) => chapter.lessons.some(({ id }) => id === quizId));
+        const existingQuiz = previous?.lessons.find(({ id }) => id === quizId);
+        if (previous && existingQuiz)
+          previous.lessons = previous.lessons.filter(({ id }) => id !== quizId);
+        const lastOrder = Math.max(
+          -1,
+          ...modules.filter(({ courseId }) => courseId === course.id).map(({ order }) => order),
+        );
+        const lessons = module.lessons.filter(({ id }) => id !== quizId);
+        if (existingQuiz)
+          lessons.push({ ...existingQuiz, order: lessons.length, moduleId: module.id });
+        modules.push({ ...module, lessons, order: lastOrder + 1 });
+        if (course.createdAt === course.updatedAt) {
+          course.description = sample.description;
+          course.learningObjectives = sample.learningObjectives;
+        }
+      }
+      for (const attachment of attachments.values())
+        attachment.course = getCourse(attachment.course.id);
+    },
+    async fetch(request: Request) {
+      try {
+        return await handle(request);
+      } catch (error) {
+        const status = error instanceof DemoError ? error.status : 500;
+        return Response.json(
+          { status, message: 'Yêu cầu demo không thành công.' },
+          {
+            status,
+            headers: { 'Cache-Control': 'no-store' },
+          },
+        );
+      }
     },
   };
 }

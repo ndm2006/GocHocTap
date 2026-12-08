@@ -17,7 +17,7 @@ Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 
 1. Đăng nhập và phân quyền
 2. Quản lý và xuất bản khóa học
-3. Ghi danh có duyệt
+3. Học công khai hoặc ghi danh có duyệt theo cài đặt từng khóa
 4. Chương và bài học
 5. Quiz và lưu kết quả
 6. Tiến độ học
@@ -40,11 +40,37 @@ pnpm dev
 
 Giữ terminal chạy và mở [danh mục mẫu](http://localhost:5174/courses). Nếu cổng 5174 đang bận, chạy `pnpm dev --port 5175` và mở [danh mục ở cổng 5175](http://localhost:5175/courses).
 
-1. Xem danh mục 12 khóa Kỹ thuật phần mềm ứng dụng. Vào **Đăng nhập** và chọn **Vào vai học viên**.
-2. Trong **Khóa của tôi**, mở khóa đã được duyệt, đánh dấu một bài đã học và thử nộp bài trắc nghiệm cuối khóa. Học viên mẫu cũng có sẵn một yêu cầu đang chờ duyệt.
-3. Đăng xuất và chọn **Vào vai giảng viên**. Từ danh mục, mở khóa ứng với chương 2, vào **Quản lý khóa học** và duyệt ở mục **Yêu cầu ghi danh**. Đổi lại vai học viên để kiểm tra quyền mở nội dung.
+1. Mở **Quản lý chi tiêu bằng bảng tính**, bấm **Học ngay** và tải CSV trong bài đầu. Đăng nhập bằng vai học viên để lưu tiến độ, xem **Khóa của tôi** và làm quiz.
+2. Mở **Thực hành lập ngân sách tháng** và gửi yêu cầu ghi danh. Đổi sang vai giảng viên, chọn khóa này, mở **Quản lý khóa học** và duyệt yêu cầu. Đổi lại vai học viên để vào bài.
+3. Trong bảng điều khiển giảng viên, chọn khóa để xem tỷ lệ hoàn thành theo bài, tra học viên hoặc mở bảng điểm quiz.
+4. Vào vai quản trị viên để lọc danh sách khóa học, đổi vai trò của một hồ sơ giả lập, rồi xem thao tác trong **Nhật ký quản trị**.
 
-Vite đọc dữ liệu mẫu Flyway từ mã nguồn và phục vụ API mô phỏng trong bộ nhớ. Bấm `Ctrl+C` để dừng. Khởi động lại Vite sẽ đặt lại dữ liệu mẫu. `pnpm dev:demo` chạy cùng chế độ với `pnpm dev`.
+Vite phục vụ nội dung tự biên soạn và API demo trong bộ nhớ. Các báo cáo có sẵn hồ sơ giả lập và cập nhật theo thao tác trong phiên demo. Backend Spring Boot và dữ liệu Flyway phục vụ chế độ kết nối thật. Bấm `Ctrl+C` để dừng. Khởi động lại Vite sẽ đặt lại dữ liệu mẫu. `pnpm dev:demo` chạy cùng chế độ với `pnpm dev`.
+
+### Bản xem thử trên Cloudflare Workers
+
+Bản public có 12 khóa tự biên soạn. Khách mở bài của 11 khóa công khai ngay từ danh mục. Ba vai mẫu dùng dữ liệu giả lập riêng theo trình duyệt trong tối đa 7 ngày. Có thể nộp bài thực hành với vai học viên rồi chuyển sang vai giảng viên để thử phản hồi. Hãy sử dụng tên và tệp mẫu khi thử chỉnh hồ sơ hoặc tải tài liệu.
+
+Chạy trong thư mục `frontend`:
+
+```sh
+pnpm build:cloudflare
+pnpm dev:cloudflare
+```
+
+Worker phục vụ giao diện từ `dist` và xử lý `/api/*`. Durable Object lưu các thay đổi khi chuyển vai hoặc tải lại trang. Giới hạn tải lên trên bản public là 128 KB mỗi tệp.
+
+Với tài khoản Cloudflare đã cấp quyền Workers, chạy `pnpm exec wrangler login` rồi `pnpm deploy:cloudflare`. Có thể thử triển khai tạm thời sau bước build bằng `pnpm exec wrangler deploy --temporary`. Cloudflare duy trì bản tạm trong 60 phút để chủ tài khoản xác nhận quyền sở hữu.
+
+### Quyền vào học
+
+Giảng viên mở **Quản lý khóa học → Cài đặt → Quyền vào học sau khi xuất bản**.
+Bản nháp chỉ mở cho chủ khóa. Sau khi xuất bản, chọn một trong hai chế độ:
+
+- **Học công khai** cho phép khách mở bài và tải tài liệu ngay. Trong bản kết nối backend, chọn **Tiếp tục với tư cách khách** để lưu bài đã học và điểm quiz của hai khóa công khai mẫu trong tối đa 7 ngày trên trình duyệt hiện tại. Tài khoản Google lưu tiến độ lâu dài và nộp bài thực hành.
+- **Giảng viên duyệt ghi danh** cho phép xem giới thiệu trong danh mục. Để mở bài, học viên gửi yêu cầu và chờ giảng viên duyệt.
+
+Khóa hiện có giữ chế độ duyệt ghi danh sau migration. Trong demo, **Quản lý chi tiêu bằng bảng tính** mở công khai và **Thực hành lập ngân sách tháng** yêu cầu giảng viên duyệt.
 
 ## Chạy backend, DB và frontend thật
 
@@ -52,6 +78,14 @@ Cần thêm Java 21, PostgreSQL 18 và Google OAuth client loại **Web applicat
 
 1. Sao chép `.env.example` thành `.env` ở thư mục gốc bằng `cp .env.example .env` trên macOS/Linux hoặc `Copy-Item .env.example .env` trong PowerShell. Điền `POSTGRES_USER`, `POSTGRES_PASSWORD`, `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET`. Điền `ADMIN_EMAILS` và `TEACHER_EMAILS` bằng email Google, phân cách bằng dấu phẩy nếu có nhiều địa chỉ. Tài khoản mới ngoài hai danh sách mặc định là học viên.
 2. Đăng ký callback `http://localhost:5173/login/oauth2/code/google` vào danh sách URI chuyển hướng được phép trong Google Cloud Console. Nếu đổi `FRONTEND_PORT`, dùng cổng tương ứng trong callback. Nếu ứng dụng OAuth ở chế độ thử nghiệm, thêm các tài khoản dùng để kiểm tra vào danh sách người dùng thử nghiệm.
+
+### Google OAuth trên bản web công khai
+
+1. Mở [Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients) và chọn client loại **Web application** của Góc Học Tập. Trong **Authorized redirect URIs**, thêm `https://gochoctap-he-thong.field-halibut.workers.dev/login/oauth2/code/google` rồi lưu.
+2. Đặt Client ID và Client secret vào `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET` trong môi trường chạy Spring Boot. Với bản thử chạy từ máy, dùng tệp `.env` ở thư mục dự án và khởi động lại backend. Đặt `ADMIN_EMAILS` và `TEACHER_EMAILS` trước khi đăng nhập lần đầu để cấp vai trò. Tài khoản kiểm thử vai trò quản trị viên và giảng viên nên là hai địa chỉ khác nhau. Ba email giảng viên đầu tiên trong `TEACHER_EMAILS`, theo thứ tự, tiếp nhận các khóa chưa được tiếp nhận của Giảng viên A, B và C khi đăng nhập.
+3. Mở [bản đầy đủ](https://gochoctap-lms.field-halibut.workers.dev/he-thong), đăng nhập cùng một tài khoản học viên trên hai thiết bị, mở cùng một khóa và đánh dấu một bài đã học. Bản thử công khai làm mới tiến độ khoảng mỗi 5 giây. Chế độ khách lưu trên trình duyệt trong 7 ngày.
+
+Danh mục mẫu dùng `frontend/sample-catalog.ts`. Lệnh `node frontend/scripts/export-sample-catalog.mjs` xuất nội dung đã chuẩn hóa để tạo bản chụp khi viết migration mới. Các bản Flyway đã áp dụng giữ nguyên để bảo toàn lịch sử.
 3. Chạy riêng PostgreSQL từ thư mục gốc. Có thể dùng PostgreSQL cài sẵn với database `gochoctap` và thông tin kết nối tương ứng trong `.env`.
 
    ```sh
@@ -64,6 +98,13 @@ Cần thêm Java 21, PostgreSQL 18 và Google OAuth client loại **Web applicat
 Để thiết lập admin đầu tiên trên cơ sở dữ liệu đang dùng, thêm email Google của bạn vào `ADMIN_EMAILS`, khởi động lại backend rồi đăng xuất và đăng nhập lại. Khi hệ thống chưa có admin, tài khoản đã tồn tại trong danh sách này có thể trở thành admin đầu tiên trong lần đăng nhập kế tiếp. Khi đã có admin, vai trò của tài khoản cũ được quản lý từ **Quản lý người dùng**. Hãy dùng email admin riêng với tài khoản giảng viên sở hữu các khóa mẫu.
 
 Compose dùng volume riêng cho `gochoctap-dev` và `gochoctap-prod`. Dùng database `gochoctap` cho bộ migration của dự án này.
+
+### Quản lý lớp và đồng bộ tiến độ
+
+- Trong **Bảng điều khiển giảng viên**, chọn khóa, tạo một lớp và thêm học viên qua email Google đã đăng ký. Với khóa cần duyệt, giảng viên duyệt quyền vào khóa trước khi thêm vào lớp. Mỗi giảng viên quản lý các khóa mình sở hữu. Các lớp thuộc cùng khóa dùng chung nội dung, trạng thái hoàn thành bài và điểm quiz của học viên.
+- Báo cáo từng lớp và màn hình bài học nghe sự kiện SSE cùng nguồn. Spring Boot phát sự kiện sau khi PostgreSQL ghi thành công. Giao diện kiểm tra lại mỗi 5 giây khi màn hình đang mở để khôi phục sau mất kết nối. Trên triển khai nhiều bản sao backend, dữ liệu vẫn đồng bộ qua lần kiểm tra lại. Sự kiện SSE tức thời được phát trong từng bản sao.
+- Chuông trong ứng dụng nhận thông báo của khóa đang học và kết quả duyệt ghi danh. Khóa công khai gửi thông báo tới học viên đã lưu tiến độ, nộp quiz hoặc được thêm vào lớp. Thông báo ngoài trình duyệt cần cấu hình Web Push riêng.
+- Màn hình **Quản trị** có biểu đồ hoạt động bốn tuần, danh mục, phân quyền và lịch sử đổi vai trò. Các số liệu đọc từ PostgreSQL.
 
 | Thao tác | Frontend mẫu (5174) | Cả hệ thống (5173) |
 | --- | --- | --- |
@@ -78,14 +119,16 @@ Compose dùng volume riêng cho `gochoctap-dev` và `gochoctap-prod`. Dùng data
 
 ### Dữ liệu mẫu
 
+Bản kết nối backend cài sẵn hai khóa công khai **Quản lý chi tiêu bằng bảng tính** và **Làm quen với HTML và trang web**. Hai khóa dùng ví dụ và bài tập tự soạn, có liên kết tới LibreOffice, OpenStax và MDN. Flyway gán quyền sở hữu cho giảng viên đầu tiên đã cấu hình khi tìm thấy tài khoản đó, hoặc gán cho hồ sơ danh mục của nhóm. Bài cuối mỗi khóa có chỗ nộp sản phẩm phải đăng nhập và có phản hồi giảng viên nếu khóa thuộc giảng viên.
+
 Flyway cập nhật 12 khóa theo chương 1–12 của [giáo trình Kỹ thuật phần mềm ứng dụng](https://fossbk-spec.github.io/ktpmud-book/syllabus), do LivingBook (fossbk-spec) công bố. Chương 0 là phần dẫn nhập. Bản công khai ghi bản quyền © 2026. Góc Học Tập dùng bài giảng diễn giải, ví dụ tự biên soạn và liên kết trực tiếp tới từng phần của giáo trình.
 
-Mỗi khóa có mục tiêu, phần lý thuyết, tình huống, thực hành, câu hỏi tự kiểm tra và tài liệu đọc thêm. Giáo trình chứa thêm sơ đồ, mã và bài tập chi tiết. Migration giữ nguyên ID của các bài ôn tập và quiz đã có để bảo toàn tiến độ và điểm. Các khóa thuộc email đầu tiên trong `TEACHER_EMAILS` khi khởi tạo DB mới.
+Mỗi khóa có mục tiêu, phần lý thuyết, tình huống, thực hành, câu hỏi tự kiểm tra và tài liệu đọc thêm. Giáo trình chứa thêm sơ đồ, mã và bài tập chi tiết. Migration giữ nguyên ID của các bài ôn tập và quiz đã có để bảo toàn tiến độ và điểm. Danh mục bản đầy đủ có ba nhóm khóa mẫu do Giảng viên A, B và C phụ trách. Các hồ sơ mẫu dùng để hiển thị trước khi giảng viên thật đăng nhập và tiếp nhận nhóm khóa.
 
 ### Ảnh bìa và tài liệu
 
 - Trong **Quản lý khóa học**, giảng viên tải hoặc thay ảnh bìa cho cả khóa. Dùng **Dùng bìa mặc định** để gỡ ảnh đã tải. Khóa mới có chung một mẫu bìa. Các khóa giáo trình có mẫu theo chương. Ảnh bìa của khóa đã xuất bản hiển thị trong danh mục công khai.
-- Giảng viên thêm hoặc gỡ tệp ở mục **Tài liệu đính kèm** trong trang quản lý khóa hoặc trang chỉnh sửa bài học. Người học chỉ tải được tệp qua API sau khi ghi danh được duyệt và khóa đang xuất bản.
+- Giảng viên thêm hoặc gỡ tệp ở mục **Tài liệu đính kèm** trong trang quản lý khóa hoặc trang chỉnh sửa bài học. Học viên tải tài liệu khi có quyền xem khóa đã xuất bản. Tài liệu trong khóa công khai mở cho khách.
 - Ảnh bìa nhận PNG, JPEG, WebP và GIF tối đa 5 MB. Tài liệu nhận thêm PDF, TXT và ZIP tối đa 50 MB. Backend dùng Apache Tika để đối chiếu nội dung với đuôi tệp.
 - Cấu hình `UPLOAD_DIR` trong `.env` nếu muốn đổi nơi lưu, mặc định là `./uploads` tính từ thư mục chạy Java. Giữ thư mục này ngoài thư mục phục vụ web. Docker Compose production gắn volume `uploads` tại `/app/uploads`. Sao lưu cả volume tệp và PostgreSQL khi di chuyển hệ thống.
 

@@ -24,6 +24,9 @@ public class Course {
   @Column(name = "chapter_number")
   private Integer chapterNumber;
 
+  @Column(name = "sample_catalog_position")
+  private Integer sampleCatalogPosition;
+
   @Column(name = "short_title")
   private String shortTitle;
 
@@ -52,6 +55,9 @@ public class Course {
 
   @Column(name = "is_published", nullable = false)
   private boolean isPublished;
+
+  @Column(name = "requires_approval", nullable = false)
+  private boolean requiresApproval = true;
 
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "author_id", nullable = false)
@@ -102,6 +108,10 @@ public class Course {
     return chapterNumber;
   }
 
+  public Integer getSampleCatalogPosition() {
+    return sampleCatalogPosition;
+  }
+
   public String getShortTitle() {
     return shortTitle;
   }
@@ -120,6 +130,14 @@ public class Course {
 
   public void setPublished(boolean published) {
     isPublished = published;
+  }
+
+  public boolean requiresApproval() {
+    return requiresApproval;
+  }
+
+  public void setRequiresApproval(boolean requiresApproval) {
+    this.requiresApproval = requiresApproval;
   }
 
   public User getAuthor() {

@@ -11,4 +11,5 @@ public record LessonDetailResponse(
     LessonBlogResponse blog,
     LessonVideoResponse video,
     LessonTestResponse test,
-    Boolean completed) {}
+    Boolean completed,
+    boolean acceptsPracticeSubmission) {}

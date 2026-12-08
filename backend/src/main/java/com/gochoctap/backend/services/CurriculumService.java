@@ -26,7 +26,9 @@ public class CurriculumService {
   public List<ModuleResponse> getModulesWithLessons(Long courseId, Long userId) {
     List<ModuleEntity> modules = moduleRepo.findByCourseIdOrderByOrderAsc(courseId);
     List<Long> completedLessonIds =
-        completionRepo.findCompletedLessonIdsByUserIdAndCourseId(userId, courseId);
+        userId == null
+            ? List.of()
+            : completionRepo.findCompletedLessonIdsByUserIdAndCourseId(userId, courseId);
     Set<Long> completedSet = new HashSet<>(completedLessonIds);
 
     return modules.stream()

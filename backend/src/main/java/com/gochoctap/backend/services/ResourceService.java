@@ -14,7 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class ResourceService {
   private final CourseRepository courseRepository;
   private final LessonRepository lessonRepository;
-  private final EnrollmentRepository enrollmentRepository;
+  private final EnrollmentService enrollmentService;
   private final FileRepository fileRepository;
   private final CourseResourceRepository courseResourceRepository;
   private final LessonResourceRepository lessonResourceRepository;
@@ -23,14 +23,14 @@ public class ResourceService {
   public ResourceService(
       CourseRepository courseRepository,
       LessonRepository lessonRepository,
-      EnrollmentRepository enrollmentRepository,
+      EnrollmentService enrollmentService,
       FileRepository fileRepository,
       CourseResourceRepository courseResourceRepository,
       LessonResourceRepository lessonResourceRepository,
       FileService fileService) {
     this.courseRepository = courseRepository;
     this.lessonRepository = lessonRepository;
-    this.enrollmentRepository = enrollmentRepository;
+    this.enrollmentService = enrollmentService;
     this.fileRepository = fileRepository;
     this.courseResourceRepository = courseResourceRepository;
     this.lessonResourceRepository = lessonResourceRepository;
@@ -113,7 +113,8 @@ public class ResourceService {
             .anyMatch(resource -> canRead(resource.getLesson().getModule().getCourse(), userId))) {
       return file;
     }
-    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to file");
+    throw new ResponseStatusException(
+        userId == null ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN, "Access denied to file");
   }
 
   @Transactional(readOnly = true)
@@ -192,14 +193,14 @@ public class ResourceService {
   }
 
   private boolean canRead(Course course, Long userId) {
-    return isOwner(course, userId)
-        || (course.isPublished()
-            && enrollmentRepository.existsById(new EnrollmentId(userId, course.getId())));
+    return enrollmentService.canRead(course, userId);
   }
 
   private void requireReader(Course course, Long userId) {
     if (!canRead(course, userId)) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to resources");
+      throw new ResponseStatusException(
+          userId == null ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN,
+          "Access denied to resources");
     }
   }
 }

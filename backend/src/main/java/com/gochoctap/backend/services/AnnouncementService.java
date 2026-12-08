@@ -52,10 +52,7 @@ public class AnnouncementService {
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
 
-    boolean isAuthor = course.getAuthor() != null && course.getAuthor().getId().equals(userId);
-    boolean isEnrolled = enrollmentService.isEnrolled(userId, courseId);
-
-    if (!isAuthor && !(isEnrolled && course.isPublished())) {
+    if (!enrollmentService.canRead(course, userId)) {
       throw new ResponseStatusException(
           HttpStatus.FORBIDDEN, "Access denied to course announcements");
     }
@@ -91,8 +88,7 @@ public class AnnouncementService {
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Announcement not found"));
     var course = announcement.getCourse();
-    if (!course.getAuthor().getId().equals(userId)
-        && !(course.isPublished() && enrollmentService.isEnrolled(userId, courseId))) {
+    if (!enrollmentService.canRead(course, userId)) {
       throw new ResponseStatusException(
           HttpStatus.FORBIDDEN, "Access denied to course announcements");
     }

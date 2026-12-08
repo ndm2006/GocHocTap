@@ -6,4 +6,5 @@ import jakarta.validation.constraints.Size;
 public record UpdateLessonRequest(
     @NotBlank(message = "Title is required")
         @Size(max = 200, message = "Title cannot exceed 200 characters")
-        String title) {}
+        String title,
+    Boolean acceptsPracticeSubmission) {}

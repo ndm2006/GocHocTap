@@ -30,7 +30,7 @@ public class ResourceController {
       @PathVariable Long id,
       @AuthenticationPrincipal OAuth2User principal) {
     return resourceService.getResources(
-        "lessons".equals(scope), id, AuthUtils.getCurrentUserId(principal, userRepository));
+        "lessons".equals(scope), id, AuthUtils.getOptionalUserId(principal, userRepository));
   }
 
   @PostMapping

@@ -7,10 +7,13 @@ import com.gochoctap.backend.dtos.UpdateUserRequest;
 import com.gochoctap.backend.entities.Role;
 import com.gochoctap.backend.entities.User;
 import com.gochoctap.backend.entities.UserRole;
+import com.gochoctap.backend.repositories.CourseRepository;
+import com.gochoctap.backend.repositories.FileRepository;
 import com.gochoctap.backend.repositories.RoleRepository;
 import com.gochoctap.backend.repositories.UserRepository;
 import com.gochoctap.backend.repositories.UserRoleRepository;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -23,6 +26,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class UserPersistenceService {
 
   private static final String DEFAULT_ROLE_NAME = RoleConstants.STUDENT;
+  private static final List<String> CATALOG_INSTRUCTORS =
+      List.of(
+          "catalog-a@gochoctap.invalid",
+          "catalog-b@gochoctap.invalid",
+          "catalog-c@gochoctap.invalid");
 
   @Value("${app.teacher-emails:}")
   private String teacherEmails;
@@ -34,16 +42,22 @@ public class UserPersistenceService {
   private final RoleRepository roleRepository;
   private final UserRoleRepository userRoleRepository;
   private final PermissionService permissionService;
+  private final CourseRepository courseRepository;
+  private final FileRepository fileRepository;
 
   public UserPersistenceService(
       UserRepository userRepository,
       RoleRepository roleRepository,
       UserRoleRepository userRoleRepository,
-      PermissionService permissionService) {
+      PermissionService permissionService,
+      CourseRepository courseRepository,
+      FileRepository fileRepository) {
     this.userRepository = userRepository;
     this.roleRepository = roleRepository;
     this.userRoleRepository = userRoleRepository;
     this.permissionService = permissionService;
+    this.courseRepository = courseRepository;
+    this.fileRepository = fileRepository;
   }
 
   @Transactional
@@ -68,6 +82,22 @@ public class UserPersistenceService {
       user.setEmail(email);
     }
     assignInitialRole(user);
+    List<String> configuredTeachers =
+        Arrays.stream(teacherEmails.split(","))
+            .map(String::strip)
+            .filter(teacherEmail -> !teacherEmail.isEmpty())
+            .map(teacherEmail -> teacherEmail.toLowerCase(Locale.ROOT))
+            .distinct()
+            .toList();
+    int sampleGroup = configuredTeachers.indexOf(email);
+    if (sampleGroup >= 0
+        && sampleGroup < CATALOG_INSTRUCTORS.size()
+        && userRoleRepository.existsByIdUserIdAndIdRoleName(user.getId(), RoleConstants.TEACHER)) {
+      String catalogInstructor = CATALOG_INSTRUCTORS.get(sampleGroup);
+      if (courseRepository.assignUnownedSampleCourses(user.getId(), catalogInstructor) > 0) {
+        fileRepository.assignSampleCourseMaterial(user.getId(), catalogInstructor);
+      }
+    }
   }
 
   private User createUserWithUniqueUsername(String email, String name, String avatar) {

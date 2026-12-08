@@ -7,7 +7,6 @@ import com.gochoctap.backend.repositories.UserRepository;
 import com.gochoctap.backend.services.FileService;
 import com.gochoctap.backend.services.ResourceService;
 import java.nio.charset.StandardCharsets;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
@@ -25,7 +24,8 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api")
 public class FileController {
   static final String MANAGE_FILES =
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)";
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)";
 
   private final FileService fileService;
   private final ResourceService resourceService;
@@ -51,7 +51,7 @@ public class FileController {
   public ResponseEntity<Resource> serveFile(
       @PathVariable Long id, @AuthenticationPrincipal OAuth2User principal) {
     return serve(
-        resourceService.findDownload(id, AuthUtils.getCurrentUserId(principal, userRepository)),
+        resourceService.findDownload(id, AuthUtils.getOptionalUserId(principal, userRepository)),
         false);
   }
 
@@ -91,8 +91,7 @@ public class FileController {
   }
 
   private ResponseEntity<Resource> serve(File file, boolean inline) {
-    Resource resource =
-        new FileSystemResource(fileService.resolveFilePath(file.getProviderValue()));
+    Resource resource = fileService.asResource(file);
     var disposition = inline ? ContentDisposition.inline() : ContentDisposition.attachment();
     return ResponseEntity.ok()
         .contentType(MediaType.parseMediaType(file.getMimeType()))

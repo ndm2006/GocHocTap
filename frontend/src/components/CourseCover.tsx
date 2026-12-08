@@ -1,3 +1,4 @@
+import { tabSessionUrl } from '@/lib/tab-session';
 import {
   Activity,
   BookOpen,
@@ -12,9 +13,12 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  TableProperties,
+  Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
 import type { CourseDto } from '@/types';
+import { isDemo } from '@/lib/demo';
 
 const styles = [
   ['#173c68', '#99e1ff', GitBranch],
@@ -32,19 +36,58 @@ const styles = [
 ] as const;
 
 export function CourseCover({
-  course: { chapterNumber, shortTitle, thumbnailUrl },
+  course: { id, chapterNumber, sampleCatalogPosition, shortTitle, thumbnailUrl },
 }: {
-  course: Pick<CourseDto, 'chapterNumber' | 'shortTitle' | 'thumbnailUrl'>;
+  course: Pick<
+    CourseDto,
+    'id' | 'chapterNumber' | 'sampleCatalogPosition' | 'shortTitle' | 'thumbnailUrl'
+  >;
 }) {
   const [failedUrl, setFailedUrl] = useState<string>();
   if (thumbnailUrl && thumbnailUrl !== failedUrl) {
     return (
       <img
-        src={thumbnailUrl}
+        src={tabSessionUrl(thumbnailUrl)}
         alt="Ảnh bìa khóa học"
         onError={() => setFailedUrl(thumbnailUrl)}
         className="aspect-video w-full object-cover"
       />
+    );
+  }
+  const sampleNumber =
+    sampleCatalogPosition ??
+    (isDemo && /^demo-course-\d+$/.test(id) ? Number(id.split('-').at(-1)) : 0);
+  if (sampleNumber) {
+    const first = sampleNumber === 1;
+    const second = sampleNumber === 2;
+    const [background, accent, TopicIcon] = styles[(sampleNumber - 1) % styles.length];
+    const Icon = first ? TableProperties : second ? Wallet : TopicIcon;
+    return (
+      <div
+        className={
+          '@container relative flex aspect-[2.4] items-center overflow-hidden px-[7%] text-white ' +
+          (first
+            ? 'bg-linear-to-br from-[#104653] to-[#147973]'
+            : second
+              ? 'bg-linear-to-br from-[#3b2859] to-[#6b4588]'
+              : '')
+        }
+        style={sampleNumber > 2 ? { backgroundColor: background, color: accent } : undefined}
+      >
+        <span className="relative z-10 max-w-[70%] text-[clamp(1.15rem,6cqw,2.2rem)] font-bold leading-tight">
+          {shortTitle}
+        </span>
+        <div
+          aria-hidden="true"
+          className="absolute -right-[3%] -top-[20%] aspect-square w-[45%] rounded-full border border-white/30 bg-white/5"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute right-[8%] grid size-[23cqw] rotate-9 place-items-center rounded-[20%] border border-white/40 bg-white/10 text-white"
+        >
+          <Icon className="size-1/2" strokeWidth={1.35} />
+        </div>
+      </div>
     );
   }
   const style = chapterNumber ? styles[chapterNumber - 1] : undefined;

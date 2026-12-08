@@ -11,10 +11,12 @@ export interface CourseDto {
   description: string;
   thumbnailUrl?: string | null;
   chapterNumber?: number | null;
+  sampleCatalogPosition?: number | null;
   shortTitle?: string | null;
   sourceUrl?: string | null;
   learningObjectives?: string | null;
   isPublished: boolean;
+  requiresApproval: boolean;
   author: UserDto;
   createdAt: string;
   updatedAt: string;
@@ -31,6 +33,7 @@ export interface UpdateCourseRequest {
   title?: string;
   description?: string;
   isPublished?: boolean;
+  requiresApproval?: boolean;
 }
 
 /** Trạng thái truy cập khóa học của user hiện tại */
@@ -87,9 +90,10 @@ export interface CreateLessonRequest {
 
 /** Chi tiết bài học văn bản hoặc quiz cuối khóa */
 export interface LessonDetailDto extends LessonDto {
+  acceptsPracticeSubmission?: boolean;
   blog?: { content: string; richText?: boolean } | null;
   video?: { provider: 'youtube' | 'vimeo'; providerValue: string } | null;
-  test?: { statement: string } | null;
+  test?: { statement: string; guestPractice?: boolean } | null;
 }
 
 // ============================================================

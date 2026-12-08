@@ -15,6 +15,9 @@ import org.apache.tika.Tika;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -127,8 +130,17 @@ public class FileService {
     return filePath;
   }
 
+  public Resource asResource(File file) {
+    if ("bundled".equals(file.getProvider())
+        && "bang-chi-tieu-mau.csv".equals(file.getProviderValue())) {
+      return new ClassPathResource("sample-materials/bang-chi-tieu-mau.csv");
+    }
+    return new FileSystemResource(resolveFilePath(file.getProviderValue()));
+  }
+
   void delete(File file) {
     fileRepository.delete(file);
+    if (!"local".equals(file.getProvider())) return;
     Path path = uploadLocation.resolve(file.getProviderValue());
     TransactionSynchronizationManager.registerSynchronization(
         new TransactionSynchronization() {

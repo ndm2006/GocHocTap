@@ -1,7 +1,20 @@
 import { PageShell } from '@/components/PageShell';
 import { SectionHeader } from '@/components/SectionHeader';
+import { isHosted } from '@/lib/demo';
 
 export function AboutPage() {
+  if (isHosted) {
+    return (
+      <PageShell>
+        <SectionHeader title="Giới thiệu về Góc Học Tập" />
+        <p className="max-w-3xl leading-relaxed">
+          Góc Học Tập là thư viện khóa ngắn về kỹ năng học tập, dữ liệu và công cụ số. Bài học và
+          câu hỏi thực hành do nhóm dự án biên soạn. Ba vai mẫu cho phép thử cách học, theo dõi tiến
+          độ và quản lý quyền truy cập.
+        </p>
+      </PageShell>
+    );
+  }
   return (
     <PageShell>
       <SectionHeader

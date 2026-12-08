@@ -11,10 +11,11 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
-import org.springframework.security.web.authentication.logout.HeaderWriterLogoutHandler;
-import org.springframework.security.web.header.writers.ClearSiteDataHeaderWriter;
 
 @Configuration
 @EnableWebSecurity
@@ -32,11 +33,15 @@ public class SecurityConfig {
   }
 
   @Bean
-  public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-    HeaderWriterLogoutHandler clearSiteData =
-        new HeaderWriterLogoutHandler(
-            new ClearSiteDataHeaderWriter(ClearSiteDataHeaderWriter.Directive.ALL));
+  public SecurityFilterChain filterChain(HttpSecurity http, ClientRegistrationRepository clients)
+      throws Exception {
+    TabSessions sessions = new TabSessions();
+    var google = new DefaultOAuth2AuthorizationRequestResolver(clients, "/oauth2/authorization");
+    google.setAuthorizationRequestCustomizer(
+        builder ->
+            builder.additionalParameters(parameters -> parameters.put("prompt", "select_account")));
     http.csrf(CsrfConfigurer::spa)
+        .securityContext(security -> security.securityContextRepository(sessions))
         .authorizeHttpRequests(
             auth ->
                 auth.requestMatchers(
@@ -46,10 +51,18 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers(
                         HttpMethod.GET,
+                        "/api/practice-quizzes/{id}",
                         "/api/users/me",
                         "/api/courses",
                         "/api/courses/{id}",
-                        "/api/courses/{id}/thumbnail")
+                        "/api/courses/{id}/thumbnail",
+                        "/api/courses/{id}/modules",
+                        "/api/courses/{id}/resources",
+                        "/api/lessons/{id}",
+                        "/api/lessons/{id}/resources",
+                        "/api/files/serve/{id}")
+                    .permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/practice-quizzes/{id}")
                     .permitAll()
                     .anyRequest()
                     .authenticated())
@@ -58,6 +71,11 @@ public class SecurityConfig {
         .oauth2Login(
             oauth2 ->
                 oauth2
+                    .authorizationEndpoint(
+                        endpoint ->
+                            endpoint
+                                .authorizationRequestResolver(google)
+                                .authorizationRequestRepository(sessions))
                     .userInfoEndpoint(userInfo -> userInfo.oidcUserService(customOAuth2UserService))
                     .defaultSuccessUrl(oauth2SuccessUrl, true) // Redirect back to Vite React app
                     .loginPage("/login"))
@@ -65,7 +83,10 @@ public class SecurityConfig {
             logout ->
                 logout
                     .logoutUrl("/api/logout")
-                    .addLogoutHandler(clearSiteData)
+                    .invalidateHttpSession(false)
+                    .addLogoutHandler(
+                        (request, response, authentication) ->
+                            sessions.saveContext(new SecurityContextImpl(), request, response))
                     .logoutSuccessHandler(
                         (request, response, authentication) -> {
                           response.setStatus(HttpServletResponse.SC_OK);

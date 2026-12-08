@@ -1,5 +1,6 @@
 import { NotificationMenu } from '@/components/NotificationMenu';
-import { Outlet, Link } from 'react-router-dom';
+import { Outlet, Link, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import type { CurrentUser } from '@/types';
@@ -16,6 +17,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { GocHocTap } from '@/components/GocHocTap';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { ROUTES } from '@/lib/routes';
+import { isDemo, isHosted } from '@/lib/demo';
+import { useGuestProgress } from '@/lib/guest-progress';
 
 import { PERMISSION, useIsInstructor, usePermission } from '@/lib/permissions';
 
@@ -49,7 +52,7 @@ const UserButtonDropdown = ({
           </DropdownMenuItem>
           {isAdmin && (
             <DropdownMenuItem asChild>
-              <Link to={ROUTES.ADMIN_USERS}>Quản lý người dùng</Link>
+              <Link to={ROUTES.ADMIN_DASHBOARD}>Bảng điều khiển quản trị</Link>
             </DropdownMenuItem>
           )}
           {!isInstructor && !isAdmin && (
@@ -78,6 +81,18 @@ const UserButtonDropdown = ({
 
 export function MainLayout() {
   const auth = useAuth();
+  const guestProgress = useGuestProgress();
+  const { pathname } = useLocation();
+  const isSignedIn = auth?.isAuthenticated;
+
+  useEffect(() => {
+    if (!pathname.startsWith('/courses') || !isSignedIn) return;
+    try {
+      sessionStorage.removeItem('gochoctap-login-return');
+    } catch {
+      // Browsing remains available when browser storage is disabled.
+    }
+  }, [isSignedIn, pathname]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground selection:bg-primary/10 font-sans">
@@ -110,9 +125,16 @@ export function MainLayout() {
         </div>
       </header>
 
-      {import.meta.env.DEV && import.meta.env.MODE === 'demo' && (
+      {isDemo && (
         <p className="border-b bg-muted px-4 py-2 text-center text-sm text-muted-foreground">
-          Chế độ xem thử · Dữ liệu đặt lại khi khởi động lại frontend
+          {isHosted
+            ? 'Tài khoản mẫu · Tiến độ thử lưu theo trình duyệt trong 7 ngày'
+            : 'Chế độ xem thử · Dữ liệu đặt lại khi khởi động lại frontend'}
+        </p>
+      )}
+      {!isDemo && auth?.isAuthenticated === false && !!guestProgress && (
+        <p className="border-b bg-teal-500/10 px-4 py-2 text-center text-sm">
+          Chế độ khách · Bài đã học và điểm quiz mẫu lưu tạm trên trình duyệt này.
         </p>
       )}
       <main className="flex-1 flex flex-col">

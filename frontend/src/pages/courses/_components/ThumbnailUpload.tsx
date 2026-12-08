@@ -6,6 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CourseCover } from '@/components/CourseCover';
+import { isHosted } from '@/lib/demo';
+
+const maxThumbnailSize = isHosted ? 128 * 1024 : 5 * 1024 * 1024;
+const thumbnailSizeLabel = isHosted ? '128 KB' : '5 MB';
 import type { CourseDto } from '@/types';
 
 export function ThumbnailUpload({
@@ -20,8 +24,8 @@ export function ThumbnailUpload({
   const path = '/api/courses/' + course.id + '/thumbnail';
 
   const handleFile = async (file: File) => {
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Ảnh bìa tối đa 5 MB.');
+    if (file.size > maxThumbnailSize) {
+      toast.error(`Ảnh bìa tối đa ${thumbnailSizeLabel}.`);
       return;
     }
     setUploading(true);
@@ -56,7 +60,9 @@ export function ThumbnailUpload({
       </div>
       <div className="min-w-0 space-y-2">
         <Label htmlFor={inputId}>Ảnh bìa khóa học</Label>
-        <p className="text-sm text-muted-foreground">PNG, JPEG, WebP hoặc GIF. Tối đa 5 MB.</p>
+        <p className="text-sm text-muted-foreground">
+          PNG, JPEG, WebP hoặc GIF. Tối đa {thumbnailSizeLabel}.
+        </p>
         <div className="flex flex-wrap items-center gap-2">
           <Input
             id={inputId}

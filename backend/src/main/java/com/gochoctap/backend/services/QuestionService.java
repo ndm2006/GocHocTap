@@ -3,10 +3,8 @@ package com.gochoctap.backend.services;
 import com.gochoctap.backend.dtos.AddQuestionToTestRequest;
 import com.gochoctap.backend.dtos.TestQuestionResponse;
 import com.gochoctap.backend.dtos.UpdateTestQuestionRequest;
-import com.gochoctap.backend.entities.EnrollmentId;
 import com.gochoctap.backend.entities.LessonTestEntity;
 import com.gochoctap.backend.entities.TestQuestionEntity;
-import com.gochoctap.backend.repositories.EnrollmentRepository;
 import com.gochoctap.backend.repositories.LessonTestRepository;
 import com.gochoctap.backend.repositories.TestQuestionRepository;
 import java.util.List;
@@ -19,17 +17,17 @@ import org.springframework.web.server.ResponseStatusException;
 public class QuestionService {
   private final TestQuestionRepository testQuestionRepo;
   private final LessonTestRepository lessonTestRepo;
-  private final EnrollmentRepository enrollmentRepo;
+  private final EnrollmentService enrollmentService;
   private final NotificationService notificationService;
 
   public QuestionService(
       TestQuestionRepository testQuestionRepo,
       LessonTestRepository lessonTestRepo,
-      EnrollmentRepository enrollmentRepo,
+      EnrollmentService enrollmentService,
       NotificationService notificationService) {
     this.testQuestionRepo = testQuestionRepo;
     this.lessonTestRepo = lessonTestRepo;
-    this.enrollmentRepo = enrollmentRepo;
+    this.enrollmentService = enrollmentService;
     this.notificationService = notificationService;
   }
 
@@ -41,9 +39,7 @@ public class QuestionService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Quiz not found"))
             .getCourse();
     boolean isAuthor = course.getAuthor().getId().equals(userId);
-    if (!isAuthor
-        && (!course.isPublished()
-            || !enrollmentRepo.existsById(new EnrollmentId(userId, course.getId())))) {
+    if (!enrollmentService.canRead(course, userId)) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Enrollment required");
     }
     return testQuestionRepo.findByTestIdOrderByOrderAsc(testId).stream()

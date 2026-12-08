@@ -14,6 +14,7 @@ import { VideoLessonForm } from './_components/VideoLessonForm';
 import { extractEmbed } from '@/lib/lesson-video';
 import { LessonResourceList } from '@/pages/lessons/_components/LessonResourceList';
 import { Input } from '@/components/ui/input';
+import { PracticeSubmissions } from '@/pages/lessons/_components/PracticeSubmissions';
 
 export function LessonEditorPage() {
   const { lessonId } = useParams<{ lessonId: string }>();
@@ -21,6 +22,7 @@ export function LessonEditorPage() {
 
   const [lesson, setLesson] = useState<LessonDetailDto | null>(null);
   const [title, setTitle] = useState('');
+  const [acceptsPractice, setAcceptsPractice] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +39,7 @@ export function LessonEditorPage() {
       const res = await api.get<LessonDetailDto>(`/api/lessons/${lessonId}`);
       setLesson(res.data);
       setTitle(res.data.title);
+      setAcceptsPractice(Boolean(res.data.acceptsPracticeSubmission));
       blogDataRef.current = {
         content: res.data.blog?.content ?? '',
         richText: res.data.blog?.richText ?? false,
@@ -66,7 +69,10 @@ export function LessonEditorPage() {
     setIsSaving(true);
     try {
       // 1. Lưu tiêu đề bài học chung
-      await api.put(`/api/lessons/${lesson.id}`, { title: title.trim() });
+      await api.put(`/api/lessons/${lesson.id}`, {
+        title: title.trim(),
+        acceptsPracticeSubmission: acceptsPractice,
+      });
 
       // 2. Lưu nội dung chi tiết theo loại bài học
       if (lesson.type === 'blog') {
@@ -77,6 +83,7 @@ export function LessonEditorPage() {
           providerValue: video.providerValue,
         });
       }
+      setLesson({ ...lesson, acceptsPracticeSubmission: acceptsPractice });
       toast.success('Đã lưu các thay đổi của bài học!');
     } catch {
       toast.error('Lỗi khi lưu bài học.');
@@ -132,6 +139,16 @@ export function LessonEditorPage() {
                   className="font-semibold text-lg"
                 />
               </div>
+              {lesson.type !== 'test' && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={acceptsPractice}
+                    onChange={(event) => setAcceptsPractice(event.target.checked)}
+                  />
+                  Nhận bài thực hành để phản hồi
+                </label>
+              )}
             </div>
             <p className="text-sm text-muted-foreground mt-2">
               Loại bài học:{' '}
@@ -171,6 +188,9 @@ export function LessonEditorPage() {
             </Button>
           )}
         </div>
+        {lesson.acceptsPracticeSubmission && (
+          <PracticeSubmissions lessonId={lesson.id} instructor />
+        )}
         <LessonResourceList
           key={lesson.id}
           resourceUrl={`/api/lessons/${lesson.id}/resources`}

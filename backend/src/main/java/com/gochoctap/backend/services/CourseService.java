@@ -29,7 +29,12 @@ public class CourseService {
 
   @Transactional(readOnly = true)
   public Page<Course> listCourses(
-      OAuth2User principal, String search, Boolean own, Boolean enrolled, Pageable pageable) {
+      OAuth2User principal,
+      String search,
+      Boolean own,
+      Boolean enrolled,
+      Boolean requiresApproval,
+      Pageable pageable) {
 
     boolean hasOwnParam = Boolean.TRUE.equals(own);
     boolean hasEnrolledParam = Boolean.TRUE.equals(enrolled);
@@ -43,7 +48,12 @@ public class CourseService {
     Specification<Course> spec = (root, query, cb) -> cb.conjunction();
 
     if (search != null && !search.isBlank()) {
-      spec = spec.and(CourseSpecifications.titleContains(search));
+      spec = spec.and(CourseSpecifications.titleOrAuthorContains(search));
+    }
+
+    if (requiresApproval != null) {
+      spec =
+          spec.and((root, query, cb) -> cb.equal(root.get("requiresApproval"), requiresApproval));
     }
 
     if (hasOwnParam && currentUser != null) {
@@ -112,7 +122,7 @@ public class CourseService {
 
     Course course =
         courseRepository
-            .findWithAuthorById(id)
+            .findForUpdate(id)
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
 
@@ -129,6 +139,9 @@ public class CourseService {
     }
     if (request.description() != null) {
       course.setDescription(request.description());
+    }
+    if (request.requiresApproval() != null) {
+      course.setRequiresApproval(request.requiresApproval());
     }
     if (request.isPublished() != null) {
       course.setPublished(request.isPublished());

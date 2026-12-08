@@ -3,15 +3,31 @@ import { Button } from '@/components/ui/button';
 import { BookOpen } from 'lucide-react';
 import { GocHocTap } from '@/components/GocHocTap';
 import { ROUTES } from '@/lib/routes';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { isDemo } from '@/lib/demo';
+import { startGuest } from '@/lib/guest-progress';
+import { toast } from 'sonner';
+import { tabSessionUrl } from '@/lib/tab-session';
 
 export function OAuthLogin() {
-  const isDemo = import.meta.env.DEV && import.meta.env.MODE === 'demo';
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const redirect = searchParams.get('redirect');
+  const studentAction =
+    '/api/demo-login/student' + (redirect ? '?' + new URLSearchParams({ redirect }) : '');
   const hasLoginError = !isDemo && searchParams.has('error');
 
   const handleLogin = () => {
-    window.location.href = '/oauth2/authorization/google';
+    try {
+      if (redirect && /^\/courses(?:\/|$)/.test(redirect)) {
+        sessionStorage.setItem('gochoctap-login-return', redirect);
+      } else {
+        sessionStorage.removeItem('gochoctap-login-return');
+      }
+    } catch {
+      // The role homepage is the fallback when session storage is disabled.
+    }
+    window.location.href = tabSessionUrl('/oauth2/authorization/google');
   };
 
   return (
@@ -38,23 +54,37 @@ export function OAuthLogin() {
         )}
         {isDemo ? (
           <>
-            <form method="post" action="/api/demo-login/student">
+            <form method="post" action={tabSessionUrl(studentAction)}>
               <Button className="w-full" type="submit">
                 Vào vai học viên
               </Button>
             </form>
-            <form method="post" action="/api/demo-login/teacher">
+            <form method="post" action={tabSessionUrl('/api/demo-login/teacher')}>
               <Button className="w-full" variant="outline" type="submit">
                 Vào vai giảng viên
               </Button>
             </form>
+            <form method="post" action={tabSessionUrl('/api/demo-login/admin')}>
+              <Button className="w-full" variant="outline" type="submit">
+                Vào vai quản trị viên
+              </Button>
+            </form>
+            <p className="text-center text-sm text-muted-foreground">
+              Để thử gửi và duyệt yêu cầu ghi danh, đổi vai trên cùng trình duyệt và cùng hồ sơ thử.
+            </p>
+            <Link
+              to={ROUTES.COURSES}
+              className="block text-center text-sm text-muted-foreground underline underline-offset-4"
+            >
+              Xem khóa học công khai
+            </Link>
           </>
         ) : (
           <Button
+            onClick={handleLogin}
             variant="outline"
             size="lg"
             className="w-full h-12 rounded-xl text-base justify-start px-6 gap-4 hover:bg-accent hover:text-accent-foreground transition-colors shadow-sm"
-            onClick={handleLogin}
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
               <path
@@ -79,16 +109,48 @@ export function OAuthLogin() {
         )}
         {!isDemo && (
           <p className="text-center text-sm text-muted-foreground">
-            Khi tiếp tục, bạn đồng ý với{' '}
-            <Link className="text-primary underline underline-offset-4" to={ROUTES.TERMS}>
+            Bằng việc đăng nhập, bạn đồng ý với{' '}
+            <Link
+              className="font-medium text-blue-700 underline underline-offset-4 dark:text-blue-300"
+              to={ROUTES.TERMS}
+            >
               Điều khoản dịch vụ
-            </Link>
+            </Link>{' '}
             và{' '}
-            <Link className="text-primary underline underline-offset-4" to={ROUTES.PRIVACY}>
+            <Link
+              className="font-medium text-blue-700 underline underline-offset-4 dark:text-blue-300"
+              to={ROUTES.PRIVACY}
+            >
               Chính sách quyền riêng tư
             </Link>{' '}
             của Góc Học Tập.
           </p>
+        )}
+        {!isDemo && (
+          <div className="space-y-2">
+            <Button
+              className="h-12 w-full rounded-xl"
+              onClick={() => {
+                try {
+                  startGuest();
+                  navigate(
+                    redirect && /^\/courses(?:\/|$)/.test(redirect) ? redirect : ROUTES.COURSES,
+                  );
+                } catch {
+                  toast.error(
+                    'Trình duyệt đang chặn lưu trữ. Bạn vẫn có thể mở các bài công khai.',
+                  );
+                  navigate(ROUTES.COURSES);
+                }
+              }}
+            >
+              Tiếp tục với tư cách khách
+            </Button>
+            <p className="text-center text-sm text-muted-foreground">
+              Học các khóa công khai. Tiến độ khách lưu 7 ngày trên trình duyệt này. Đăng nhập để
+              lưu lâu dài và đồng bộ tiến độ giữa các thiết bị.
+            </p>
+          </div>
         )}
       </CardContent>
     </Card>

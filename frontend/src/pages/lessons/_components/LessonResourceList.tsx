@@ -1,13 +1,18 @@
+import { tabSessionUrl } from '@/lib/tab-session';
 import { useEffect, useId, useState } from 'react';
 import { Download, FileText, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { isHosted } from '@/lib/demo';
 import { resourceExtensions, uploadError, uploadForm } from '@/lib/file-upload';
 import type { FileDto } from '@/types/file';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+
+const maxResourceSize = isHosted ? 128 * 1024 : 50 * 1024 * 1024;
+const resourceSizeLabel = isHosted ? '128 KB' : '50 MB';
 
 export function LessonResourceList({
   resourceUrl,
@@ -40,8 +45,8 @@ export function LessonResourceList({
   }, [resourceUrl]);
 
   const handleFile = async (file: File) => {
-    if (file.size > 50 * 1024 * 1024) {
-      toast.error('Tài liệu tối đa 50 MB.');
+    if (file.size > maxResourceSize) {
+      toast.error(`Tài liệu tối đa ${resourceSizeLabel}.`);
       return;
     }
 
@@ -89,7 +94,7 @@ export function LessonResourceList({
           <div className="space-y-2">
             <Label htmlFor={inputId}>Đính kèm tệp</Label>
             <p className="text-sm text-muted-foreground">
-              PDF, TXT, ZIP, PNG, JPEG, WebP hoặc GIF. Tối đa 50 MB.
+              PDF, TXT, ZIP, PNG, JPEG, WebP hoặc GIF. Tối đa {resourceSizeLabel}.
             </p>
             <Input
               id={inputId}
@@ -112,7 +117,7 @@ export function LessonResourceList({
               <li key={file.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
                 <span className="mr-auto min-w-0 break-all text-sm">{file.originalName}</span>
                 <Button variant="outline" size="sm" asChild>
-                  <a href={file.url} download>
+                  <a href={tabSessionUrl(file.url)} download>
                     <Download aria-hidden="true" /> Tải xuống
                   </a>
                 </Button>

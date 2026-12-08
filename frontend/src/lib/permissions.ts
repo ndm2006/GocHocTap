@@ -44,7 +44,7 @@ export function useIsInstructor(): boolean {
 }
 
 export function getRoleHome(permissions: bigint): string {
-  if (permissions & PERMISSION.ADMIN) return ROUTES.ADMIN_USERS;
+  if (permissions & PERMISSION.ADMIN) return ROUTES.ADMIN_DASHBOARD;
   if (permissions & PERMISSION.MANAGE_OWN_COURSES) return ROUTES.INSTRUCTOR_DASHBOARD;
   return ROUTES.DASHBOARD;
 }

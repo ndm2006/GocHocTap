@@ -22,6 +22,13 @@ public class LessonTestEntity {
   @Column(nullable = false)
   private String statement;
 
+  @Column(name = "guest_practice", nullable = false)
+  private boolean guestPractice;
+
+  public boolean isGuestPractice() {
+    return guestPractice;
+  }
+
   @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
   @Generated
   private ZonedDateTime createdAt;

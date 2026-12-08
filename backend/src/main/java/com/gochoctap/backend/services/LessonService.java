@@ -17,7 +17,7 @@ public class LessonService {
   private final LessonRepository lessonRepo;
   private final ModuleRepository moduleRepo;
   private final CourseRepository courseRepo;
-  private final EnrollmentRepository enrollmentRepo;
+  private final EnrollmentService enrollmentService;
 
   // Subtype Repositories
   private final LessonBlogRepository blogRepo;
@@ -31,7 +31,7 @@ public class LessonService {
       LessonRepository lessonRepo,
       ModuleRepository moduleRepo,
       CourseRepository courseRepo,
-      EnrollmentRepository enrollmentRepo,
+      EnrollmentService enrollmentService,
       LessonBlogRepository blogRepo,
       LessonVideoRepository videoRepo,
       LessonTestRepository testRepo,
@@ -40,7 +40,7 @@ public class LessonService {
     this.lessonRepo = lessonRepo;
     this.moduleRepo = moduleRepo;
     this.courseRepo = courseRepo;
-    this.enrollmentRepo = enrollmentRepo;
+    this.enrollmentService = enrollmentService;
     this.blogRepo = blogRepo;
     this.videoRepo = videoRepo;
     this.testRepo = testRepo;
@@ -106,6 +106,9 @@ public class LessonService {
     }
 
     lesson.setTitle(req.title());
+    if (req.acceptsPracticeSubmission() != null && lesson.getType() != LessonType.TEST) {
+      lesson.setAcceptsPracticeSubmission(req.acceptsPracticeSubmission());
+    }
     LessonEntity saved = lessonRepo.save(lesson);
     return new LessonSummaryResponse(
         saved.getId(), saved.getTitle(), saved.getType(), saved.getOrder());
@@ -143,12 +146,10 @@ public class LessonService {
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found"));
 
-    Long courseId = lesson.getModule().getCourse().getId();
-    boolean isEnrolled = enrollmentRepo.existsById(new EnrollmentId(userId, courseId));
-    boolean isAuthor = courseRepo.existsByIdAndAuthorId(courseId, userId);
-
-    if (!isAuthor && (!lesson.getModule().getCourse().isPublished() || !isEnrolled)) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to lesson content");
+    if (!enrollmentService.canRead(lesson.getModule().getCourse(), userId)) {
+      throw new ResponseStatusException(
+          userId == null ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN,
+          "Access denied to lesson content");
     }
 
     LessonBlogResponse blogRes = null;
@@ -172,14 +173,18 @@ public class LessonService {
       case TEST -> {
         LessonTestEntity test = testRepo.findById(id).orElse(null);
         if (test != null) {
-          testRes = new LessonTestResponse(test.getStatement());
+          testRes =
+              new LessonTestResponse(
+                  test.getStatement(),
+                  !test.getCourse().requiresApproval() && test.getCourse().isPublished());
         }
       }
     }
 
     boolean completed =
-        completionRepo.existsById(
-            new com.gochoctap.backend.entities.LessonCompletionId(userId, id));
+        userId != null
+            && completionRepo.existsById(
+                new com.gochoctap.backend.entities.LessonCompletionId(userId, id));
     return new LessonDetailResponse(
         lesson.getId(),
         lesson.getModule().getId(),
@@ -189,7 +194,8 @@ public class LessonService {
         blogRes,
         videoRes,
         testRes,
-        completed);
+        completed,
+        lesson.acceptsPracticeSubmission());
   }
 
   // --- CẬP NHẬT NỘI DUNG CHI TIẾT CHO SUBTYPE ---

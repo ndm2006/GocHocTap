@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { PageShell } from '@/components/PageShell';
 import { SectionHeader } from '@/components/SectionHeader';
 import { ErrorState } from '@/components/ErrorState';
@@ -21,6 +21,7 @@ import { useAuth } from '@/contexts/AuthContext';
 export function CourseEditorPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const auth = useAuth();
 
   const [course, setCourse] = useState<CourseDto | null>(null);
@@ -69,6 +70,12 @@ export function CourseEditorPage() {
     return () => clearTimeout(t);
   }, [fetchData]);
 
+  useEffect(() => {
+    if (!loading && hash === '#yeu-cau-ghi-danh') {
+      document.getElementById('yeu-cau-ghi-danh')?.scrollIntoView({ block: 'start' });
+    }
+  }, [loading, hash]);
+
   const handleDecision = async (userId: string, approve: boolean) => {
     setDeciding(true);
     try {
@@ -76,6 +83,7 @@ export function CourseEditorPage() {
       if (approve) await api.post(url + '/approve');
       else await api.delete(url);
       setRequests((previous) => previous.filter((request) => request.userId !== userId));
+      toast.success(approve ? 'Đã chấp nhận ghi danh.' : 'Đã từ chối yêu cầu ghi danh.');
     } catch {
       toast.error('Không thể xử lý yêu cầu ghi danh.');
     } finally {
@@ -165,27 +173,38 @@ export function CourseEditorPage() {
         />
       </div>
 
-      <section className="space-y-3 py-6">
-        <h2 className="text-xl font-semibold">Yêu cầu ghi danh</h2>
-        {requests.length === 0 && (
-          <p className="text-muted-foreground">Chưa có yêu cầu chờ duyệt.</p>
-        )}
-        {requests.map(({ userId, userDisplayName }) => (
-          <div key={userId} className="flex flex-wrap items-center gap-2">
-            <span className="mr-auto">{userDisplayName}</span>
-            <Button disabled={deciding} onClick={() => handleDecision(userId, true)}>
-              Chấp nhận
-            </Button>
-            <Button
-              variant="outline"
-              disabled={deciding}
-              onClick={() => handleDecision(userId, false)}
-            >
-              Từ chối
-            </Button>
-          </div>
-        ))}
-      </section>
+      {course.requiresApproval === false ? (
+        <p className="py-6 text-sm text-muted-foreground">
+          Khóa học mở công khai sau khi xuất bản.
+        </p>
+      ) : (
+        <section id="yeu-cau-ghi-danh" className="scroll-mt-24 space-y-3 py-6">
+          <h2 className="text-xl font-semibold">Yêu cầu ghi danh</h2>
+          {requests.length === 0 && (
+            <p className="text-muted-foreground">Chưa có yêu cầu chờ duyệt.</p>
+          )}
+          {requests.map(({ userId, userDisplayName, requestedAt }) => (
+            <div key={userId} className="flex flex-wrap items-center gap-2">
+              <div className="mr-auto">
+                <p className="font-medium">{userDisplayName}</p>
+                <time className="text-sm text-muted-foreground" dateTime={requestedAt}>
+                  {new Date(requestedAt).toLocaleString('vi-VN')}
+                </time>
+              </div>
+              <Button disabled={deciding} onClick={() => handleDecision(userId, true)}>
+                Chấp nhận
+              </Button>
+              <Button
+                variant="outline"
+                disabled={deciding}
+                onClick={() => handleDecision(userId, false)}
+              >
+                Từ chối
+              </Button>
+            </div>
+          ))}
+        </section>
+      )}
       <AnnouncementsFeed key={course.id} courseId={course.id} isAuthor />
       <ModuleList modules={modules} onModulesChange={fetchData} />
 
@@ -201,6 +220,7 @@ export function CourseEditorPage() {
         onClose={() => setIsEditCourseOpen(false)}
         onUpdated={(updatedCourse) => {
           setCourse(updatedCourse);
+          void fetchData();
         }}
       />
     </PageShell>

@@ -1,6 +1,8 @@
 import axios from 'axios';
 import { toast } from 'sonner';
 import { ROUTES } from './routes';
+import { currentTabId, tabHeader } from './tab-session';
+import { isDemo } from './demo';
 
 /**
  * Axios instance dùng chung cho toàn app.
@@ -17,6 +19,20 @@ const api = axios.create({
   withCredentials: true,
   xsrfCookieName: 'XSRF-TOKEN',
   xsrfHeaderName: 'X-XSRF-TOKEN',
+});
+
+api.interceptors.request.use(async (config) => {
+  const id = currentTabId();
+  if (id) config.headers.set(tabHeader, id);
+  // Spring reissues the shared CSRF cookie after OAuth login or logout.
+  if (
+    !isDemo &&
+    /^(post|put|patch|delete)$/i.test(config.method ?? '') &&
+    !/(?:^|;\s*)XSRF-TOKEN=/.test(document.cookie)
+  ) {
+    await fetch('/api/users/me', { headers: id ? { [tabHeader]: id } : {}, cache: 'no-store' });
+  }
+  return config;
 });
 
 // ── Response Interceptor ─────────────────────────────────────

@@ -14,9 +14,9 @@ public class NotificationRepository {
       """
       n.user_id = :userId AND (
         n.kind IN ('APPROVED', 'REJECTED') OR (
-          c.is_published AND EXISTS (
+          c.is_published AND (NOT c.requires_approval OR EXISTS (
             SELECT 1 FROM enrollments e WHERE e.course_id = n.course_id AND e.user_id = n.user_id
-          )
+          ))
         )
       )
       """;
@@ -79,9 +79,24 @@ public class NotificationRepository {
     return jdbc.sql(
             """
         INSERT INTO notifications (user_id, course_id, lesson_id, announcement_id, kind, message)
-        SELECT e.user_id, e.course_id, :lessonId, :announcementId, :kind, :message
-        FROM enrollments e JOIN courses c ON c.id = e.course_id
-        WHERE e.course_id = :courseId AND c.is_published AND e.user_id <> c.author_id
+        SELECT recipient.user_id, c.id, :lessonId, :announcementId, :kind, :message
+        FROM courses c JOIN LATERAL (
+          SELECT e.user_id FROM enrollments e WHERE e.course_id = c.id
+          UNION
+          SELECT sm.user_id FROM class_sections cs JOIN class_section_members sm ON sm.section_id = cs.id
+          WHERE cs.course_id = c.id AND NOT c.requires_approval
+          UNION
+          SELECT lc.user_id
+          FROM modules m JOIN lessons l ON l.module_id = m.id
+          JOIN lesson_completions lc ON lc.lesson_id = l.id
+          WHERE m.course_id = c.id AND NOT c.requires_approval
+          UNION
+          SELECT s.user_id
+          FROM modules m JOIN lessons l ON l.module_id = m.id
+          JOIN test_sessions s ON s.test_id = l.id
+          WHERE m.course_id = c.id AND NOT c.requires_approval AND s.is_done
+        ) recipient ON TRUE
+        WHERE c.id = :courseId AND c.is_published AND recipient.user_id <> c.author_id
         RETURNING id
         """)
         .param("courseId", courseId)

@@ -41,15 +41,12 @@ function App() {
                   <Route path={ROUTES.TERMS} element={<TermsPage />} />
                   <Route path={ROUTES.PRIVACY} element={<PrivacyPage />} />
                   <Route path={ROUTES.COURSE_DETAIL(':id')} element={<CourseDetailPage />} />
+                  <Route path={ROUTES.CLASSROOM(':id')} element={<ClassroomPage />} />
+                  <Route path={ROUTES.LESSON(':courseId', ':lessonId')} element={<LessonPage />} />
                 </Route>
                 <Route element={<ProtectedRoute />}>
                   <Route element={<MainLayout />}>
                     <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
-                    <Route path={ROUTES.CLASSROOM(':id')} element={<ClassroomPage />} />
-                    <Route
-                      path={ROUTES.LESSON(':courseId', ':lessonId')}
-                      element={<LessonPage />}
-                    />
                     <Route path={ROUTES.TEST_TAKE(':testId')} element={<TestTakePage />} />
                     <Route path={ROUTES.TEST_RESULT(':sessionId')} element={<TestResultPage />} />
                   </Route>

@@ -20,6 +20,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class AccessRequestService {
 
+  public record PendingCourse(Long courseId, String title, long pending) {}
+
   private final CourseAccessRequestRepository accessRequestRepo;
   private final EnrollmentRepository enrollmentRepo;
   private final CourseRepository courseRepo;
@@ -43,12 +45,16 @@ public class AccessRequestService {
   public void requestAccess(Long userId, Long courseId) {
     Course course =
         courseRepo
-            .findById(courseId)
+            .findForUpdate(courseId)
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
 
     if (!course.isPublished()) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found");
+    }
+
+    if (!course.requiresApproval()) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Course is open for learning");
     }
 
     if (enrollmentRepo.existsById(new EnrollmentId(userId, courseId))) {
@@ -75,6 +81,7 @@ public class AccessRequestService {
 
   @Transactional
   public void approveAccessRequest(Long courseId, Long userId) {
+    requireApprovalCourseForDecision(courseId);
     CourseAccessRequestId requestId = new CourseAccessRequestId(userId, courseId);
     CourseAccessRequestEntity req =
         accessRequestRepo
@@ -96,6 +103,7 @@ public class AccessRequestService {
 
   @Transactional
   public void rejectAccessRequest(Long courseId, Long userId) {
+    requireApprovalCourseForDecision(courseId);
     CourseAccessRequestId requestId = new CourseAccessRequestId(userId, courseId);
     CourseAccessRequestEntity req =
         accessRequestRepo
@@ -109,10 +117,35 @@ public class AccessRequestService {
     notificationService.enrollmentDecision(courseId, userId, false);
   }
 
+  private void requireApprovalCourseForDecision(Long courseId) {
+    Course course =
+        courseRepo
+            .findForUpdate(courseId)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
+    if (!course.isPublished() || !course.requiresApproval()) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Access request not found");
+    }
+  }
+
+  @Transactional(readOnly = true)
+  public List<PendingCourse> getPendingCourses(Long authorId) {
+    return accessRequestRepo.findPendingCourses(authorId).stream()
+        .map(
+            course ->
+                new PendingCourse(course.getCourseId(), course.getTitle(), course.getPending()))
+        .toList();
+  }
+
   @Transactional(readOnly = true)
   public List<AccessRequestResponse> getAccessRequests(Long courseId) {
-    if (!courseRepo.existsById(courseId)) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found");
+    Course course =
+        courseRepo
+            .findById(courseId)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
+    if (!course.isPublished() || !course.requiresApproval()) {
+      return List.of();
     }
     return accessRequestRepo.findByCourseIdAndRejectedFalse(courseId).stream()
         .map(

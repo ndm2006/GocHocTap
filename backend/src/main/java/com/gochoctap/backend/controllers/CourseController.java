@@ -25,7 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class CourseController {
 
   private static final Set<String> ALLOWED_SORT_FIELDS =
-      Set.of("title", "createdAt", "updatedAt", "id", "chapterNumber");
+      Set.of("title", "createdAt", "updatedAt", "id", "chapterNumber", "sampleCatalogPosition");
 
   private final CourseService courseService;
   private final EnrollmentService enrollmentService;
@@ -61,10 +61,12 @@ public class CourseController {
       @RequestParam(value = "search", required = false) String search,
       @RequestParam(value = "own", required = false) Boolean own,
       @RequestParam(value = "enrolled", required = false) Boolean enrolled,
+      @RequestParam(value = "requiresApproval", required = false) Boolean requiresApproval,
       @PageableDefault() Pageable pageable) {
 
     validateSort(pageable);
-    Page<Course> courses = courseService.listCourses(principal, search, own, enrolled, pageable);
+    Page<Course> courses =
+        courseService.listCourses(principal, search, own, enrolled, requiresApproval, pageable);
     Page<CourseResponse> response = courses.map(CourseResponse::from);
     return ResponseEntity.ok(response);
   }
@@ -95,7 +97,8 @@ public class CourseController {
 
   @PostMapping
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<CourseResponse> createCourse(
       @Valid @RequestBody(required = false) CreateCourseRequest request,
       @AuthenticationPrincipal OAuth2User principal) {
@@ -108,7 +111,8 @@ public class CourseController {
 
   @PutMapping("/{id}")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<CourseResponse> updateCourse(
       @PathVariable Long id,
       @Valid @RequestBody UpdateCourseRequest request,
@@ -120,7 +124,8 @@ public class CourseController {
 
   @PatchMapping("/{id}")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<CourseResponse> patchCourse(
       @PathVariable Long id,
       @Valid @RequestBody UpdateCourseRequest request,
@@ -132,7 +137,8 @@ public class CourseController {
 
   @DeleteMapping("/{id}")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<Void> deleteCourse(
       @PathVariable Long id, @AuthenticationPrincipal OAuth2User principal) {
 
@@ -154,9 +160,20 @@ public class CourseController {
 
   // === Access Requests Endpoints ===
 
+  @GetMapping("/pending-access-requests")
+  @PreAuthorize(
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+  public List<AccessRequestService.PendingCourse> pendingAccessRequests(
+      @AuthenticationPrincipal OAuth2User principal) {
+    return accessRequestService.getPendingCourses(
+        AuthUtils.getCurrentUserId(principal, userRepository));
+  }
+
   @PostMapping("/{id}/access-requests")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).ENROLL_COURSE)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).ENROLL_COURSE)")
   public ResponseEntity<Void> requestAccess(
       @PathVariable Long id, @AuthenticationPrincipal OAuth2User principal) {
     accessRequestService.requestAccess(AuthUtils.getCurrentUserId(principal, userRepository), id);
@@ -165,7 +182,8 @@ public class CourseController {
 
   @GetMapping("/{id}/access-requests")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<List<AccessRequestResponse>> getAccessRequests(
       @PathVariable Long id, @AuthenticationPrincipal OAuth2User principal) {
     Long currentUserId = AuthUtils.getCurrentUserId(principal, userRepository);
@@ -178,7 +196,8 @@ public class CourseController {
 
   @PostMapping("/{courseId}/access-requests/{userId}/approve")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<Void> approveAccessRequest(
       @PathVariable Long courseId,
       @PathVariable Long userId,
@@ -195,7 +214,8 @@ public class CourseController {
 
   @DeleteMapping("/{courseId}/access-requests/{userId}")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<Void> rejectAccessRequest(
       @PathVariable Long courseId,
       @PathVariable Long userId,
@@ -213,17 +233,10 @@ public class CourseController {
   // === Curriculum Endpoints ===
 
   @GetMapping("/{id}/modules")
-  @PreAuthorize("isAuthenticated()")
   public ResponseEntity<List<ModuleResponse>> getModules(
       @PathVariable Long id, @AuthenticationPrincipal OAuth2User principal) {
-    Long userId = AuthUtils.getCurrentUserId(principal, userRepository);
-    boolean isEnrolled =
-        courseRepository.existsByIdAndIsPublishedTrue(id)
-            && enrollmentService.isEnrolled(userId, id);
-    boolean isAuthor = courseRepository.existsByIdAndAuthorId(id, userId);
-    if (!isEnrolled && !isAuthor) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to course curriculum");
-    }
+    Long userId = AuthUtils.getOptionalUserId(principal, userRepository);
+    requireCourseReader(id, userId);
     return ResponseEntity.ok(curriculumService.getModulesWithLessons(id, userId));
   }
 
@@ -234,24 +247,28 @@ public class CourseController {
   public ResponseEntity<CourseProgressResponse> getProgress(
       @PathVariable Long id, @AuthenticationPrincipal OAuth2User principal) {
     Long userId = AuthUtils.getCurrentUserId(principal, userRepository);
-    boolean isAuthor = courseRepository.existsByIdAndAuthorId(id, userId);
-    boolean isEnrolled =
-        courseRepository.existsByIdAndIsPublishedTrue(id)
-            && enrollmentService.isEnrolled(userId, id);
+    requireCourseReader(id, userId);
+    return ResponseEntity.ok(lessonCompletionService.getProgress(userId, id));
+  }
 
-    if (!isEnrolled && !isAuthor) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to course progress");
+  private void requireCourseReader(Long courseId, Long userId) {
+    var course =
+        courseRepository
+            .findById(courseId)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
+    if (!enrollmentService.canRead(course, userId)) {
+      throw new ResponseStatusException(
+          userId == null ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN,
+          "Access denied to course");
     }
-
-    boolean bypassEnrollmentCheck = isAuthor;
-    return ResponseEntity.ok(
-        lessonCompletionService.getProgress(userId, id, bypassEnrollmentCheck));
   }
 
   // POST /api/courses/{id}/modules
   @PostMapping("/{id}/modules")
   @PreAuthorize(
-      "@permissionService.hasPermission(#principal, T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
+      "@permissionService.hasPermission(#principal,"
+          + " T(com.gochoctap.backend.common.PermissionConstants).MANAGE_OWN_COURSES)")
   public ResponseEntity<ModuleResponse> createModule(
       @PathVariable Long id,
       @Valid @RequestBody CreateModuleRequest req,

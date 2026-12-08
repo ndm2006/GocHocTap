@@ -1,7 +1,6 @@
 package com.gochoctap.backend.services;
 
 import com.gochoctap.backend.dtos.*;
-import com.gochoctap.backend.entities.EnrollmentId;
 import com.gochoctap.backend.entities.LessonTestEntity;
 import com.gochoctap.backend.entities.TestSessionEntity;
 import com.gochoctap.backend.entities.TestSessionEntity.QuestionResult;
@@ -21,23 +20,26 @@ public class TestSessionService {
   private final TestSessionRepository testSessionRepo;
   private final LessonTestRepository lessonTestRepo;
   private final TestQuestionRepository testQuestionRepo;
-  private final EnrollmentRepository enrollmentRepo;
+  private final EnrollmentService enrollmentService;
   private final UserRepository userRepository;
   private final QuizScoringService quizScoringService;
+  private final ProgressUpdates progressUpdates;
 
   public TestSessionService(
       TestSessionRepository testSessionRepo,
       LessonTestRepository lessonTestRepo,
       TestQuestionRepository testQuestionRepo,
-      EnrollmentRepository enrollmentRepo,
+      EnrollmentService enrollmentService,
       UserRepository userRepository,
-      QuizScoringService quizScoringService) {
+      QuizScoringService quizScoringService,
+      ProgressUpdates progressUpdates) {
     this.testSessionRepo = testSessionRepo;
     this.lessonTestRepo = lessonTestRepo;
     this.testQuestionRepo = testQuestionRepo;
-    this.enrollmentRepo = enrollmentRepo;
+    this.enrollmentService = enrollmentService;
     this.userRepository = userRepository;
     this.quizScoringService = quizScoringService;
+    this.progressUpdates = progressUpdates;
   }
 
   @Transactional
@@ -90,6 +92,7 @@ public class TestSessionService {
         questions.size(),
         quizScoringService.calculateScore(correct, questions.size()),
         questionResults);
+    progressUpdates.changed(test.getCourse().getId(), userId);
     return TestResultResponse.from(session);
   }
 
@@ -187,8 +190,7 @@ public class TestSessionService {
 
   private void requireEnrollment(LessonTestEntity test, Long userId) {
     var course = test.getCourse();
-    if (!course.isPublished()
-        || !enrollmentRepo.existsById(new EnrollmentId(userId, course.getId()))) {
+    if (!enrollmentService.canStudy(course, userId)) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Enrollment required");
     }
   }

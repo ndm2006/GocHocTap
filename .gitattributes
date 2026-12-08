@@ -1,1 +1,2 @@
 * text=auto eol=lf
+/backend/src/main/resources/sample-materials/bang-chi-tieu-mau.csv -text whitespace=cr-at-eol

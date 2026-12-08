@@ -1,283 +1,50 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { ROUTES } from '@/lib/routes';
-import type { ModuleDto, LessonDto } from '@/types';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
-import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { EmptyState } from '@/components/EmptyState';
-import { ErrorState } from '@/components/ErrorState';
-import {
-  FileText,
-  CheckSquare,
-  CheckCircle2,
-  Circle,
-  BookOpen,
-  ChevronRight,
-  Video,
-} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { CourseOutline } from '@/pages/classroom/CourseOutline';
+import type { ModuleDto } from '@/types';
 
-interface ModuleSidebarProps {
+export function ModuleSidebar({
+  courseId,
+  showProgress,
+}: {
   courseId: string;
-  /** Cho phép hiển thị — chỉ render khi enrolled/author */
-  visible: boolean;
-  isAuthor?: boolean;
-}
-
-async function loadModules(courseId: string): Promise<ModuleDto[]> {
-  const res = await api.get<ModuleDto[]>(`/api/courses/${courseId}/modules`);
-  const sorted = res.data.sort((a, b) => a.order - b.order);
-  sorted.forEach((m) => m.lessons.sort((a, b) => a.order - b.order));
-  return sorted;
-}
-
-/**
- * Accordion hiển thị danh sách modules/lessons cho trang Course Detail.
- * Chỉ hiển thị khi user enrolled hoặc là tác giả.
- */
-export function ModuleSidebar({ courseId, visible, isAuthor = false }: ModuleSidebarProps) {
-  const navigate = useNavigate();
-  const [modules, setModules] = useState<ModuleDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const fetchCountRef = useRef(0);
-
-  const fetchModules = useCallback(() => {
-    const count = ++fetchCountRef.current;
-    setLoading(true);
-    setError(null);
-    loadModules(courseId).then(
-      (data) => {
-        if (count === fetchCountRef.current) {
-          setModules(data);
-          setLoading(false);
-        }
-      },
-      () => {
-        if (count === fetchCountRef.current) {
-          setError('Không thể tải nội dung khóa học.');
-          setLoading(false);
-        }
-      },
-    );
-  }, [courseId]);
+  showProgress?: boolean;
+}) {
+  const [modules, setModules] = useState<ModuleDto[]>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!visible) return;
-    const t = setTimeout(() => {
-      fetchModules();
-    }, 0);
-    return () => clearTimeout(t);
-  }, [visible, fetchModules]);
-
-  if (!visible) return null;
-
-  // ── Loading state ──────────────────────────────────────────
-  if (loading) {
-    return (
-      <section className="mt-12" aria-label="Nội dung khóa học">
-        <SidebarHeading />
-        <div className="space-y-3 mt-6">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="rounded-lg border bg-card p-4 space-y-3">
-              <Skeleton className="h-5 w-2/3" />
-              <div className="space-y-2 pl-4">
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-4 w-1/2" />
-                <Skeleton className="h-4 w-2/3" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+    const request = new AbortController();
+    api.get<ModuleDto[]>(`/api/courses/${courseId}/modules`, { signal: request.signal }).then(
+      ({ data }) => setModules(data),
+      () => {
+        if (!request.signal.aborted) setFailed(true);
+      },
     );
-  }
+    return () => request.abort();
+  }, [courseId, attempt]);
 
-  // ── Error state ────────────────────────────────────────────
-  if (error) {
+  if (failed)
     return (
-      <section className="mt-12" aria-label="Nội dung khóa học">
-        <SidebarHeading />
-        <div className="mt-6">
-          <ErrorState message={error} onRetry={fetchModules} />
-        </div>
-      </section>
-    );
-  }
-
-  // ── Empty state ────────────────────────────────────────────
-  if (modules.length === 0) {
-    return (
-      <section className="mt-12" aria-label="Nội dung khóa học">
-        <SidebarHeading />
-        <div className="mt-6">
-          <EmptyState
-            icon={BookOpen}
-            title="Chưa có nội dung"
-            description="Khóa học này chưa có bài học nào. Giảng viên đang chuẩn bị nội dung."
-          />
-        </div>
-      </section>
-    );
-  }
-
-  // ── Data state ─────────────────────────────────────────────
-  const quiz = modules.flatMap((module) => module.lessons).find(({ type }) => type === 'test');
-  const totalLessons = modules.reduce(
-    (sum, m) => sum + m.lessons.filter((lesson) => lesson.type !== 'test').length,
-    0,
-  );
-  const completedLessons = modules.reduce(
-    (sum, m) => sum + m.lessons.filter((l) => l.completed).length,
-    0,
-  );
-
-  return (
-    <section className="mt-12" aria-label="Nội dung khóa học">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-        <SidebarHeading />
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          <span>
-            {modules.length} chương • {totalLessons} bài học
-          </span>
-          {!isAuthor && completedLessons > 0 && (
-            <Badge variant="secondary" className="gap-1">
-              <CheckCircle2 className="w-3 h-3" />
-              {completedLessons}/{totalLessons}
-            </Badge>
-          )}
-        </div>
+      <div className="space-y-2 p-4">
+        <p role="alert" className="text-sm">
+          Không thể tải mục lục khóa học.
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setFailed(false);
+            setAttempt(attempt + 1);
+          }}
+        >
+          Thử lại
+        </Button>
       </div>
-
-      <Accordion type="multiple" defaultValue={[modules[0].id]} className="space-y-3">
-        {modules.map((module, moduleIndex) => (
-          <AccordionItem
-            key={module.id}
-            value={module.id}
-            className="border bg-card rounded-lg px-4 shadow-sm transition-all duration-200 hover:shadow-md"
-          >
-            <AccordionTrigger className="hover:no-underline py-4">
-              <div className="flex items-center gap-3 text-left">
-                <span className="flex items-center justify-center w-7 h-7 rounded-full bg-primary/10 text-primary text-xs font-bold shrink-0">
-                  {moduleIndex + 1}
-                </span>
-                <div className="min-w-0">
-                  <span className="font-semibold text-base text-foreground break-words">
-                    {module.title}
-                  </span>
-                  <span className="text-xs text-muted-foreground ml-2">
-                    {module.lessons.filter(({ type }) => type !== 'test').length} bài học
-                  </span>
-                </div>
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="pb-4">
-              {!module.lessons.some(({ type }) => type !== 'test') ? (
-                <p className="text-sm text-muted-foreground italic pl-10">
-                  Chưa có bài học trong chương này.
-                </p>
-              ) : (
-                <div className="space-y-1">
-                  {module.lessons
-                    .filter(({ type }) => type !== 'test')
-                    .map((lesson) => (
-                      <LessonRow
-                        key={lesson.id}
-                        lesson={lesson}
-                        onClick={() => {
-                          navigate(ROUTES.LESSON(courseId, lesson.id));
-                        }}
-                        showCompletion={!isAuthor && lesson.type !== 'test'}
-                      />
-                    ))}
-                </div>
-              )}
-            </AccordionContent>
-          </AccordionItem>
-        ))}
-      </Accordion>
-      {quiz && (
-        <div className="mt-4 rounded-lg border bg-card p-2">
-          <LessonRow
-            lesson={quiz}
-            onClick={() => navigate(ROUTES.LESSON(courseId, quiz.id))}
-            showCompletion={false}
-          />
-        </div>
-      )}
-    </section>
-  );
-}
-
-// ── Sub-components ─────────────────────────────────────────────
-
-function SidebarHeading() {
-  return <h2 className="text-2xl font-bold tracking-tight text-foreground">Nội dung khóa học</h2>;
-}
-
-const lessonTypeConfig = {
-  blog: { icon: FileText, label: 'Bài viết', color: 'text-emerald-500' },
-  video: { icon: Video, label: 'Bài video', color: 'text-sky-500' },
-  test: { icon: CheckSquare, label: 'Bài kiểm tra cuối khóa', color: 'text-amber-500' },
-} as const;
-
-function LessonRow({
-  lesson,
-  onClick,
-  showCompletion,
-}: {
-  lesson: LessonDto;
-  onClick: () => void;
-  showCompletion: boolean;
-}) {
-  const config = lessonTypeConfig[lesson.type] || lessonTypeConfig.blog;
-  const Icon = config.icon;
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex items-center gap-3 w-full rounded-md px-3 py-2.5 text-left transition-all duration-200 hover:bg-muted/80 group cursor-pointer"
-      aria-label={`${lesson.title} — ${config.label}`}
-    >
-      {/* Completion indicator */}
-      {showCompletion && (
-        <span className="shrink-0">
-          {lesson.completed ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-          ) : (
-            <Circle className="w-4 h-4 text-muted-foreground/40" />
-          )}
-        </span>
-      )}
-
-      {/* Lesson type icon */}
-      <Icon className={`w-4 h-4 shrink-0 ${config.color}`} />
-
-      {/* Title */}
-      <span
-        className={`flex-1 text-sm font-medium break-words ${
-          lesson.completed
-            ? 'text-muted-foreground line-through decoration-muted-foreground/40'
-            : 'text-foreground'
-        }`}
-      >
-        {lesson.title}
-      </span>
-
-      {/* Type badge (mobile-hidden) */}
-      <span className="hidden sm:inline-flex text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
-        {config.label}
-      </span>
-
-      {/* Arrow */}
-      <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-foreground transition-colors shrink-0" />
-    </button>
-  );
+    );
+  if (!modules) return <Skeleton className="m-4 h-24" aria-label="Đang tải mục lục" />;
+  return <CourseOutline courseId={courseId} modules={modules} showProgress={showProgress} />;
 }

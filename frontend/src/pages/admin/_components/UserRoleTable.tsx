@@ -176,7 +176,7 @@ export const UserRoleTable = () => {
                 <TableCell>
                   <Select
                     value={getHighestRole(user.roles)}
-                    disabled={changingRole || user.lastAdministrator}
+                    disabled={changingRole || user.lastAdministrator || user.roleLocked}
                     onValueChange={(value) => handleRoleChange(user.id, value)}
                   >
                     <SelectTrigger

@@ -26,6 +26,17 @@ public class LessonEntity {
   @Column(name = "\"order\"", nullable = false)
   private Integer order;
 
+  @Column(name = "accepts_practice_submission", nullable = false)
+  private boolean acceptsPracticeSubmission;
+
+  public boolean acceptsPracticeSubmission() {
+    return acceptsPracticeSubmission;
+  }
+
+  public void setAcceptsPracticeSubmission(boolean enabled) {
+    acceptsPracticeSubmission = enabled;
+  }
+
   @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
   @Generated
   private ZonedDateTime createdAt;

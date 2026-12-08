@@ -30,6 +30,7 @@ export function EditCourseModal({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [isPublished, setIsPublished] = useState(false);
+  const [requiresApproval, setRequiresApproval] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -39,6 +40,7 @@ export function EditCourseModal({
       setTitle(course.title);
       setDescription(course.description);
       setIsPublished(course.isPublished);
+      setRequiresApproval(course.requiresApproval !== false);
       setErrors({});
     }
   }, [course, open]);
@@ -52,6 +54,7 @@ export function EditCourseModal({
         title: title.trim(),
         description,
         isPublished,
+        requiresApproval,
       });
       onUpdated(res.data);
       onClose();
@@ -113,6 +116,25 @@ export function EditCourseModal({
               checked={isPublished}
               onCheckedChange={setIsPublished}
             />
+          </div>
+          <div className="space-y-2 rounded-lg border p-3">
+            <Label htmlFor="edit-course-access" className="text-base font-medium">
+              Quyền vào học sau khi xuất bản
+            </Label>
+            <select
+              id="edit-course-access"
+              value={requiresApproval ? 'approval' : 'open'}
+              onChange={(event) => setRequiresApproval(event.target.value === 'approval')}
+              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+            >
+              <option value="approval">Giảng viên duyệt ghi danh</option>
+              <option value="open">Học công khai</option>
+            </select>
+            <p className="text-sm text-muted-foreground">
+              {requiresApproval
+                ? 'Học viên gửi yêu cầu và chờ bạn duyệt trước khi mở bài.'
+                : 'Bất kỳ ai có liên kết đều xem được bài học và tài liệu. Cần đăng nhập để lưu tiến độ và nộp quiz.'}
+            </p>
           </div>
         </div>
         <DialogFooter>

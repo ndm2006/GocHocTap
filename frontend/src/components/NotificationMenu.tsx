@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -33,6 +33,7 @@ export function NotificationMenu() {
   const [page, setPage] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
+  const browsingOlder = useRef(false);
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -50,10 +51,11 @@ export function NotificationMenu() {
   useEffect(() => {
     const request = new AbortController();
     const load = () => {
-      if (document.visibilityState === 'visible') void refresh(request.signal);
+      if (document.visibilityState === 'visible' && !browsingOlder.current)
+        void refresh(request.signal);
     };
     load();
-    const interval = window.setInterval(load, 30000);
+    const interval = window.setInterval(load, 8000);
     document.addEventListener('visibilitychange', load);
     return () => {
       request.abort();
@@ -65,7 +67,22 @@ export function NotificationMenu() {
   async function markRead(id?: string) {
     try {
       await api.patch(id ? `/api/notifications/${id}/read` : '/api/notifications/read');
-      await refresh();
+      if (browsingOlder.current) {
+        const { data } = await api.get<NotificationInbox>('/api/notifications');
+        setInbox(
+          (previous) =>
+            previous && {
+              unread: data.unread,
+              items: previous.items.map((item) =>
+                !id || item.id === id
+                  ? { ...item, readAt: item.readAt ?? new Date().toISOString() }
+                  : item,
+              ),
+            },
+        );
+      } else {
+        await refresh();
+      }
     } catch {
       setFailed(true);
     }
@@ -73,6 +90,7 @@ export function NotificationMenu() {
 
   async function loadMore() {
     setLoadingMore(true);
+    browsingOlder.current = true;
     try {
       const nextPage = page + 1;
       const { data } = await api.get<NotificationInbox>('/api/notifications', {
@@ -98,6 +116,7 @@ export function NotificationMenu() {
   return (
     <DropdownMenu
       onOpenChange={(open) => {
+        browsingOlder.current = false;
         if (open) void refresh();
       }}
     >
