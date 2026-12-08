@@ -12,6 +12,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CourseReportService {
+  public List<com.gochoctap.backend.controllers.PracticeSubmissionController.Pending>
+      pendingPractice(Course course) {
+    return jdbc.sql(
+            """
+        SELECT l.id AS lesson_id, l.title AS lesson_title, u.id AS user_id, u.display_name AS name, p.submitted_at
+        FROM practice_submissions p JOIN lessons l ON l.id = p.lesson_id
+        JOIN modules m ON m.id = l.module_id JOIN users u ON u.id = p.user_id
+        WHERE m.course_id = :course AND l.accepts_practice_submission AND p.reviewed_at IS NULL
+        ORDER BY p.submitted_at DESC, p.lesson_id, p.user_id
+        """)
+        .param("course", course.getId())
+        .query(com.gochoctap.backend.controllers.PracticeSubmissionController.Pending.class)
+        .list();
+  }
+
   public record Lesson(Long id, String title, int count) {}
 
   public record Learner(

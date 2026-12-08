@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { CourseDto } from '@/types';
-import { isDemo } from '@/lib/demo';
+import { isD1Live, isDemo } from '@/lib/demo';
 
 interface Learner {
   id: string;
@@ -67,9 +67,10 @@ export function CourseReport({ courseId }: { courseId: string }) {
     }
     void load();
     const interval = isDemo ? undefined : window.setInterval(load, 5000);
-    const updates = isDemo
-      ? undefined
-      : new EventSource(tabSessionUrl('/api/courses/' + courseId + '/progress-events'));
+    const updates =
+      isDemo || isD1Live
+        ? undefined
+        : new EventSource(tabSessionUrl('/api/courses/' + courseId + '/progress-events'));
     updates?.addEventListener('progress', load);
     document.addEventListener('visibilitychange', load);
     return () => {

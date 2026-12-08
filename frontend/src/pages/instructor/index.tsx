@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { ROUTES } from '@/lib/routes';
 import { CreateCourseModal } from '@/pages/courses/_components/CreateCourseModal';
 import type { CourseDto, PageResponse } from '@/types';
+import { PendingPractice } from './PendingPractice';
 import { CourseReport } from './CourseReport';
 
 export function InstructorDashboardPage() {
@@ -22,6 +23,8 @@ export function InstructorDashboardPage() {
   const [pendingError, setPendingError] = useState(false);
   const selected =
     result?.content.find(({ id }) => id === params.get('course')) ?? result?.content[0];
+
+  const selectedPending = pending?.filter(({ courseId }) => courseId === selected?.id);
 
   useEffect(() => {
     const request = new AbortController();
@@ -84,48 +87,7 @@ export function InstructorDashboardPage() {
           Tạo khóa học
         </Button>
       </div>
-      <section
-        className="mb-5 rounded-xl border bg-card px-4 py-4"
-        aria-labelledby="pending-access-title"
-      >
-        <h2 id="pending-access-title" className="flex items-center gap-2 font-semibold">
-          <ClipboardCheck size={18} aria-hidden="true" /> Yêu cầu ghi danh chờ duyệt
-        </h2>
-        {pendingError ? (
-          <p className="mt-2 text-sm text-destructive">
-            Chưa thể tải yêu cầu ghi danh. Hệ thống sẽ tự thử lại.
-          </p>
-        ) : pending === undefined ? (
-          <Skeleton className="mt-3 h-6 w-48" />
-        ) : pending.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            Chưa có yêu cầu mới trong các khóa bạn phụ trách.
-          </p>
-        ) : (
-          <ul className="mt-3 divide-y rounded-lg border">
-            {pending.map(({ courseId, title, pending: count }) => (
-              <li key={courseId}>
-                <Link
-                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm hover:bg-muted"
-                  to={`${ROUTES.INSTRUCTOR_COURSE_EDITOR(courseId)}#yeu-cau-ghi-danh`}
-                >
-                  <span className="font-medium">{title}</span>
-                  <span className="flex items-center gap-2 text-primary">
-                    {count} yêu cầu <ArrowUpRight size={15} aria-hidden="true" />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {failed ? (
-        <ErrorState title="Không thể tải danh sách khóa học" />
-      ) : !result ? (
-        <Skeleton className="h-24 w-full" />
-      ) : result.content.length === 0 ? (
-        <p>Bạn chưa tạo khóa học nào.</p>
-      ) : selected ? (
+      {selected && (
         <>
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
@@ -135,7 +97,7 @@ export function InstructorDashboardPage() {
                 onChange={(event) => setParams({ course: event.target.value })}
                 className="max-w-full rounded-lg border bg-background px-3 py-2.5 text-sm font-normal"
               >
-                {result.content.map(({ id, title }) => (
+                {result?.content.map(({ id, title }) => (
                   <option value={id} key={id}>
                     {title}
                   </option>
@@ -148,6 +110,55 @@ export function InstructorDashboardPage() {
               </Link>
             </Button>
           </div>
+          <h2 className="mb-2 text-lg font-semibold">Việc cần xử lý</h2>
+          <div className="mb-5 grid gap-3 md:grid-cols-2">
+            <PendingPractice key={selected.id} courseId={selected.id} />
+            <section
+              className="rounded-xl border bg-card px-4 py-4"
+              aria-labelledby="pending-access-title"
+            >
+              <h2 id="pending-access-title" className="flex items-center gap-2 font-semibold">
+                <ClipboardCheck size={18} aria-hidden="true" /> Yêu cầu ghi danh chờ duyệt
+              </h2>
+              {pendingError ? (
+                <p className="mt-2 text-sm text-destructive">
+                  Chưa thể tải yêu cầu ghi danh. Hệ thống sẽ tự thử lại.
+                </p>
+              ) : selectedPending === undefined ? (
+                <Skeleton className="mt-3 h-6 w-48" />
+              ) : selectedPending.length === 0 ? (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Khóa này chưa có yêu cầu đang chờ.
+                </p>
+              ) : (
+                <ul className="mt-3 divide-y rounded-lg border">
+                  {selectedPending.map(({ courseId, title, pending: count }) => (
+                    <li key={courseId}>
+                      <Link
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm hover:bg-muted"
+                        to={`${ROUTES.INSTRUCTOR_COURSE_EDITOR(courseId)}#yeu-cau-ghi-danh`}
+                      >
+                        <span className="font-medium">{title}</span>
+                        <span className="flex items-center gap-2 text-primary">
+                          {count} yêu cầu <ArrowUpRight size={15} aria-hidden="true" />
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        </>
+      )}
+      {failed ? (
+        <ErrorState title="Không thể tải danh sách khóa học" />
+      ) : !result ? (
+        <Skeleton className="h-24 w-full" />
+      ) : result.content.length === 0 ? (
+        <p>Bạn chưa tạo khóa học nào.</p>
+      ) : selected ? (
+        <>
           <CourseReport key={selected.id} courseId={selected.id} />
         </>
       ) : null}

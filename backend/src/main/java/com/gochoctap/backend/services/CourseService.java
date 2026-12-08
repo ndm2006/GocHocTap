@@ -147,6 +147,11 @@ public class CourseService {
       course.setPublished(request.isPublished());
     }
 
+    if (request.suggestedLevel() != null) course.setSuggestedLevel(request.suggestedLevel());
+    if (request.estimatedMinutes() != null) course.setEstimatedMinutes(request.estimatedMinutes());
+    if (request.learningObjectives() != null)
+      course.setLearningObjectives(request.learningObjectives());
+
     return courseRepository.save(course);
   }
 

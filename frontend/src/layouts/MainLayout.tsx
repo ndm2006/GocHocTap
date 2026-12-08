@@ -1,6 +1,7 @@
 import { NotificationMenu } from '@/components/NotificationMenu';
-import { Outlet, Link, useLocation } from 'react-router-dom';
+import { Outlet, Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect } from 'react';
+import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import type { CurrentUser } from '@/types';
@@ -17,7 +18,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { GocHocTap } from '@/components/GocHocTap';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { ROUTES } from '@/lib/routes';
-import { isDemo, isHosted } from '@/lib/demo';
+import { isD1Preview, isDemo, isHosted } from '@/lib/demo';
 import { useGuestProgress } from '@/lib/guest-progress';
 
 import { PERMISSION, useIsInstructor, usePermission } from '@/lib/permissions';
@@ -36,16 +37,16 @@ const UserButtonDropdown = ({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="px-2 py-5">
-          {user.displayName}
+        <Button variant="ghost" className="rounded-full p-1" aria-label="Menu tài khoản">
           <Avatar>
             <AvatarImage src={user.avatarUrl || undefined} alt={user.displayName ?? 'Tài khoản'} />
             <AvatarFallback>{(user.displayName || 'U').charAt(0).toUpperCase()}</AvatarFallback>
           </Avatar>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent align="end">
         <DropdownMenuGroup>
+          <DropdownMenuLabel className="max-w-56 truncate">{user.displayName}</DropdownMenuLabel>
           <DropdownMenuLabel>{role}</DropdownMenuLabel>
           <DropdownMenuItem asChild>
             <Link to={ROUTES.PROFILE}>Hồ sơ cá nhân</Link>
@@ -61,10 +62,8 @@ const UserButtonDropdown = ({
             </DropdownMenuItem>
           )}
           {isInstructor && (
-            <DropdownMenuItem>
-              <Link to={ROUTES.INSTRUCTOR_DASHBOARD} className="w-full">
-                Bảng điều khiển của giảng viên
-              </Link>
+            <DropdownMenuItem asChild>
+              <Link to={ROUTES.INSTRUCTOR_DASHBOARD}>Bảng điều khiển của giảng viên</Link>
             </DropdownMenuItem>
           )}
         </DropdownMenuGroup>
@@ -82,8 +81,14 @@ const UserButtonDropdown = ({
 export function MainLayout() {
   const auth = useAuth();
   const guestProgress = useGuestProgress();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   const isSignedIn = auth?.isAuthenticated;
+  const canEnroll = usePermission(PERMISSION.ENROLL_COURSE);
+  const isInstructor = useIsInstructor();
+  const isAdmin = usePermission(PERMISSION.ADMIN);
+  const courseQuery =
+    pathname === ROUTES.COURSES ? (new URLSearchParams(search).get('q') ?? '') : '';
 
   useEffect(() => {
     if (!pathname.startsWith('/courses') || !isSignedIn) return;
@@ -96,20 +101,70 @@ export function MainLayout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground selection:bg-primary/10 font-sans">
-      <header className="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur-md">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-8">
+      <header className="relative z-50 w-full border-b border-study-line bg-background/95 backdrop-blur-md lg:sticky lg:top-0">
+        <div className="container mx-auto grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2 md:px-8 lg:grid-cols-[auto_auto_minmax(0,1fr)_auto] lg:gap-x-6">
           <Link
             to={ROUTES.HOME}
-            className="flex items-center gap-2 transition-opacity hover:opacity-80"
+            className="flex min-w-0 items-center gap-2.5 font-bold tracking-tight text-study-accent hover:opacity-80"
           >
-            <GocHocTap withLogo className="text-lg font-semibold" />
+            <GocHocTap withLogo className="truncate text-base font-semibold sm:text-lg" />
           </Link>
-          <nav className="hidden md:flex gap-6 text-sm font-medium text-muted-foreground">
-            <Link to={ROUTES.COURSES} className="hover:text-foreground transition-colors">
-              Khóa học
-            </Link>
+          <nav
+            aria-label="Điều hướng chính"
+            className="order-4 col-span-2 flex gap-1 text-sm font-medium text-muted-foreground lg:order-0 lg:col-span-1"
+          >
+            <NavLink to={ROUTES.COURSES} className="study-nav-link">
+              Khám phá
+            </NavLink>
+            {canEnroll && (
+              <NavLink to={ROUTES.DASHBOARD} className="study-nav-link">
+                Khóa của tôi
+              </NavLink>
+            )}
+            {isInstructor && (
+              <NavLink to={ROUTES.INSTRUCTOR_DASHBOARD} className="study-nav-link">
+                Giảng dạy
+              </NavLink>
+            )}
+            {isAdmin && (
+              <NavLink to={ROUTES.ADMIN_DASHBOARD} className="study-nav-link">
+                Quản trị
+              </NavLink>
+            )}
           </nav>
-          <div className="flex items-center gap-4">
+          <form
+            role="search"
+            aria-label="Tìm khóa học"
+            className="order-3 col-span-2 my-1 flex w-full max-w-xl items-center gap-2 rounded-xl border border-study-line bg-study-surface py-0.5 pl-3 pr-1 focus-within:border-study-accent lg:order-none lg:col-span-1 lg:my-0"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const q = String(new FormData(event.currentTarget).get('q') ?? '').trim();
+              const params = new URLSearchParams(pathname === ROUTES.COURSES ? search : '');
+              if (q) params.set('q', q);
+              else params.delete('q');
+              params.delete('page');
+              navigate({ pathname: ROUTES.COURSES, search: params.toString() });
+              window.scrollTo({ top: 0 });
+            }}
+          >
+            <input
+              key={pathname + ':' + courseQuery}
+              name="q"
+              type="search"
+              aria-label="Tên khóa học hoặc giảng viên"
+              placeholder="Tìm khóa học hoặc giảng viên"
+              defaultValue={courseQuery}
+              className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
+            <button
+              type="submit"
+              aria-label="Tìm kiếm"
+              className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#2458b4] text-white transition-colors hover:bg-[#1e4590]"
+            >
+              <Search aria-hidden="true" size={16} />
+            </button>
+          </form>
+          <div className="flex items-center justify-end gap-1.5 sm:gap-3">
             <ThemeToggle />
             {auth && auth.isAuthenticated ? (
               <>
@@ -117,14 +172,23 @@ export function MainLayout() {
                 <UserButtonDropdown user={auth.user} logout={auth.logout} />
               </>
             ) : (
-              <Button asChild className="rounded-full px-6">
-                <Link to={ROUTES.LOGIN}>Bắt đầu ngay</Link>
+              <Button
+                asChild
+                variant="outline"
+                className="rounded-lg border-study-line px-3 font-semibold text-study-accent sm:px-4"
+              >
+                <Link to={ROUTES.LOGIN}>{isD1Preview ? 'Học với tư cách khách' : 'Đăng nhập'}</Link>
               </Button>
             )}
           </div>
         </div>
       </header>
 
+      {isD1Preview && (
+        <p className="border-b border-study-line bg-study-surface px-4 py-2 text-center text-sm text-study-accent">
+          Bản xem trước Cloudflare D1 · Danh mục và bài học công khai
+        </p>
+      )}
       {isDemo && (
         <p className="border-b bg-muted px-4 py-2 text-center text-sm text-muted-foreground">
           {isHosted

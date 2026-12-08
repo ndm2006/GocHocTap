@@ -106,6 +106,8 @@ public class LessonService {
     }
 
     lesson.setTitle(req.title());
+    if (req.selfChecks() != null && lesson.getType() != LessonType.TEST)
+      lesson.setSelfChecks(req.selfChecks());
     if (req.acceptsPracticeSubmission() != null && lesson.getType() != LessonType.TEST) {
       lesson.setAcceptsPracticeSubmission(req.acceptsPracticeSubmission());
     }
@@ -195,7 +197,8 @@ public class LessonService {
         videoRes,
         testRes,
         completed,
-        lesson.acceptsPracticeSubmission());
+        lesson.acceptsPracticeSubmission(),
+        lesson.getSelfChecks());
   }
 
   // --- CẬP NHẬT NỘI DUNG CHI TIẾT CHO SUBTYPE ---

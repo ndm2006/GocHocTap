@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "gochoctap-he-thong",
+  "main": "./worker/d1-live.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "APP_ORIGIN": "https://gochoctap-he-thong.field-halibut.workers.dev",
+  },
+  "assets": {
+    "directory": "./.wrangler/d1-live-assets",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/oauth2/*", "/login/oauth2/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "goc-hoc-tap-system",
+      "database_id": "004f11de-b1bc-4c73-ad22-a854ee2d6f3b",
+      "migrations_dir": "./worker/d1-live-migrations",
+    },
+  ],
+  "triggers": { "crons": ["17 20 * * *", "* * * * *"] },
+}

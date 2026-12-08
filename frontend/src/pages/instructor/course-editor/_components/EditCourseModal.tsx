@@ -31,6 +31,9 @@ export function EditCourseModal({
   const [description, setDescription] = useState('');
   const [isPublished, setIsPublished] = useState(false);
   const [requiresApproval, setRequiresApproval] = useState(true);
+  const [level, setLevel] = useState('');
+  const [minutes, setMinutes] = useState('');
+  const [objectives, setObjectives] = useState('');
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -40,6 +43,9 @@ export function EditCourseModal({
       setTitle(course.title);
       setDescription(course.description);
       setIsPublished(course.isPublished);
+      setLevel(course.suggestedLevel ?? '');
+      setMinutes(course.estimatedMinutes?.toString() ?? '');
+      setObjectives(course.learningObjectives ?? '');
       setRequiresApproval(course.requiresApproval !== false);
       setErrors({});
     }
@@ -55,6 +61,9 @@ export function EditCourseModal({
         description,
         isPublished,
         requiresApproval,
+        suggestedLevel: level,
+        estimatedMinutes: Number(minutes),
+        learningObjectives: objectives.trim(),
       });
       onUpdated(res.data);
       onClose();
@@ -102,6 +111,39 @@ export function EditCourseModal({
             )}
           </div>
 
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="grid gap-1 text-sm">
+              Trình độ đề xuất
+              <select
+                value={level}
+                onChange={(e) => setLevel(e.target.value)}
+                className="rounded-md border bg-background p-2"
+              >
+                <option value="">Chưa công bố</option>
+                <option value="beginner">Sơ cấp</option>
+                <option value="intermediate">Trung cấp</option>
+                <option value="advanced">Nâng cao</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm">
+              Thời lượng ước tính (phút)
+              <Input
+                type="number"
+                min="1"
+                max="100000"
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value)}
+              />
+            </label>
+          </div>
+          <label className="grid gap-1 text-sm">
+            Kết quả học tập (mỗi kết quả một dòng)
+            <Textarea
+              value={objectives}
+              onChange={(e) => setObjectives(e.target.value)}
+              maxLength={8000}
+            />
+          </label>
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div className="space-y-0.5">
               <Label htmlFor="edit-course-published" className="text-base font-medium">
@@ -133,7 +175,7 @@ export function EditCourseModal({
             <p className="text-sm text-muted-foreground">
               {requiresApproval
                 ? 'Học viên gửi yêu cầu và chờ bạn duyệt trước khi mở bài.'
-                : 'Bất kỳ ai có liên kết đều xem được bài học và tài liệu. Cần đăng nhập để lưu tiến độ và nộp quiz.'}
+                : 'Khách có thể xem thông tin khóa học. Khi bắt đầu học, người dùng có thể đăng nhập hoặc chọn chế độ khách.'}
             </p>
           </div>
         </div>
@@ -141,7 +183,18 @@ export function EditCourseModal({
           <Button variant="ghost" onClick={onClose}>
             Hủy
           </Button>
-          <Button id="btn-submit-edit-course" onClick={submit} disabled={loading || !title.trim()}>
+          <Button
+            id="btn-submit-edit-course"
+            onClick={submit}
+            disabled={
+              loading ||
+              !title.trim() ||
+              (minutes !== '' &&
+                (!Number.isInteger(Number(minutes)) ||
+                  Number(minutes) < 1 ||
+                  Number(minutes) > 100000))
+            }
+          >
             {loading ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
             Lưu thay đổi
           </Button>

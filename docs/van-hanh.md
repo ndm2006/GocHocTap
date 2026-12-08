@@ -2,27 +2,81 @@
 
 ## Địa chỉ và luồng kết nối
 
-- [Bản đầy đủ](https://gochoctap-he-thong.field-halibut.workers.dev/login) dùng Worker `gochoctap-he-thong`. Worker phục vụ React và chuyển `/api/*`, `/oauth2/*` và `/login/oauth2/*` đến origin cấu hình qua `PREVIEW_ORIGIN`. Spring Boot xử lý nghiệp vụ, PostgreSQL lưu dữ liệu, và thư mục `UPLOAD_DIR` lưu tệp.
+- [Bản đầy đủ](https://gochoctap-he-thong.field-halibut.workers.dev/courses) dùng Worker `gochoctap-he-thong` phục vụ React, API và Google OAuth. D1 `goc-hoc-tap-system` lưu tài khoản, học liệu, tệp, tiến độ và thông báo. Hệ thống chạy trên Cloudflare khi máy cá nhân tắt.
 - [Demo đổi vai](https://gochoctap-lms.field-halibut.workers.dev/login) dùng Worker `gochoctap-lms`. Durable Object quản lý trạng thái demo theo phiên trình duyệt trong tối đa 7 ngày. Giới hạn tải lên của demo công khai là 128 KiB mỗi tệp. [Đường dẫn /he-thong](https://gochoctap-lms.field-halibut.workers.dev/he-thong) chuyển sang trang đăng nhập của Worker hệ thống.
 - [Tình trạng phiên bản đã triển khai](../README.md#mở-hệ-thống-trên-cloudflare) nằm trong README. Đẩy commit lên GitHub và triển khai Worker là hai thao tác riêng.
+- [Bản xem trước D1](https://gochoctap-d1.field-halibut.workers.dev/courses) phục vụ danh mục và học khách trực tiếp từ Cloudflare. Tiến độ khách lưu trên trình duyệt. Dữ liệu công khai được chụp tại thời điểm xuất từ bản đầy đủ.
+
+Ngày 09/12/2026, bản đầy đủ chuyển từ Quick Tunnel sang Workers và D1. Sau khi dừng đường hầm, API danh mục vẫn trả 12 khóa và luồng đăng nhập Google đã được người dùng xác nhận. [Sơ đồ hai môi trường](so-do/09-trien-khai.svg)
+
+## Bản xem trước Cloudflare D1
+
+Worker `gochoctap-d1` chỉ đọc danh mục, bài giảng công khai và bộ câu hỏi thực hành từ D1. Đáp án quiz được dùng để chấm ở Worker. Các khóa cần duyệt chỉ có thông tin giới thiệu. Tài khoản, ghi danh, bài nộp, báo cáo và tiến độ đăng nhập dùng địa chỉ bản đầy đủ.
+
+Từ gốc kho, chạy [công cụ xuất danh mục](../backend/scripts/export-d1-public-catalog.py) khi backend và database nguồn đang hoạt động. Đặt tệp SQL trong thư mục bỏ qua bởi Git.
+
+```powershell
+python backend/scripts/export-d1-public-catalog.py --output frontend/.wrangler/d1-catalog-import.sql psql -h 127.0.0.1 -p <port> -U <user> -d gochoctap
+```
+
+Trong `frontend`, tạo thư mục tài nguyên, chạy migration và nạp bản chụp vào **DB của bản xem trước**. Lệnh import thay thế danh mục hiện có trong các bảng bản xem trước. Tệp CSV mẫu lấy cùng nguồn với Spring Boot.
+
+```powershell
+pnpm exec vite build --mode d1-preview --outDir .wrangler/d1-preview-assets
+Copy-Item ../backend/src/main/resources/sample-materials/bang-chi-tieu-mau.csv .wrangler/d1-preview-assets/materials
+pnpm exec wrangler d1 migrations apply DB --config wrangler.d1-preview.jsonc --remote
+pnpm exec wrangler d1 execute DB --config wrangler.d1-preview.jsonc --remote --file .wrangler/d1-catalog-import.sql
+pnpm exec wrangler deploy --config wrangler.d1-preview.jsonc
+```
 
 ## Cấu hình Google OAuth công khai
 
 1. Trong [Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients), chọn OAuth client loại **Web application** của hệ thống.
-2. Trong **Authorized redirect URIs**, thêm `https://gochoctap-he-thong.field-halibut.workers.dev/login/oauth2/code/google`. Khi đổi đích Quick Tunnel, callback vẫn dùng địa chỉ công khai của Worker.
-3. Đặt `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET` trong môi trường chạy Spring Boot. Nếu OAuth ở chế độ thử nghiệm, thêm tài khoản dùng thử trong Google Auth Platform. Quản trị viên thiết lập ban đầu qua `ADMIN_EMAILS`; giảng viên qua `TEACHER_EMAILS`. Sau khi đã có quản trị viên, quyền của tài khoản hiện hữu được quản lý qua mục **Quản lý người dùng**.
+2. Trong **Authorized redirect URIs**, thêm `https://gochoctap-he-thong.field-halibut.workers.dev/login/oauth2/code/google`. Callback này trỏ trực tiếp vào Worker bản đầy đủ.
+3. Đặt `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET` trong Worker secrets của bản đầy đủ. Nếu OAuth ở chế độ thử nghiệm, thêm tài khoản dùng thử trong Google Auth Platform. Vai trò hiện có được chuyển từ database nguồn. Tài khoản mới nhận vai trò học viên và quản trị viên có thể đổi vai trò trong mục **Quản lý người dùng**.
 4. Mở trang đăng nhập công khai, chọn **Đăng nhập với Google**, chọn tài khoản và kiểm tra ứng dụng trở lại đúng tên miền. Trang [Điều khoản dịch vụ](https://gochoctap-he-thong.field-halibut.workers.dev/terms) và [Chính sách quyền riêng tư](https://gochoctap-he-thong.field-halibut.workers.dev/privacy) có liên kết trên trang đăng nhập.
+
+### Tên ứng dụng và liên kết trên màn hình đồng ý của Google
+
+1. Mở [Google Auth Platform → Branding](https://console.cloud.google.com/auth/branding) và chọn đúng dự án chứa OAuth client đang dùng trên bản đầy đủ.
+2. Điền **App name** là **Góc Học Tập**, chọn email hỗ trợ và thêm logo nếu có. Trong **App domain**, nhập trang chủ `https://gochoctap-he-thong.field-halibut.workers.dev/`, chính sách quyền riêng tư `https://gochoctap-he-thong.field-halibut.workers.dev/privacy` và điều khoản `https://gochoctap-he-thong.field-halibut.workers.dev/terms`.
+3. Thêm tên miền vào **Authorized domains**, lưu và gửi **Brand verification** theo hướng dẫn của Google. Nếu Google yêu cầu quyền sở hữu tên miền và địa chỉ `workers.dev` không xác minh được, gắn tên miền riêng có thể xác minh rồi cập nhật cả ba URL và URI callback trên OAuth client.
+4. Thử bằng tài khoản Google chưa từng cấp quyền cho ứng dụng để xác nhận màn hình đồng ý hiển thị tên và hai liên kết. Tài khoản đã cấp quyền có thể được Google đưa thẳng về website sau khi chọn.
+
+Google điều khiển giao diện chọn tài khoản và đồng ý chia sẻ. Ứng dụng yêu cầu các scope `openid`, `email` và `profile`. [Tài liệu xác minh thương hiệu của Google](https://developers.google.com/identity/verification/authentication-verification)
+
+Khi Google đưa trình duyệt về trang đăng nhập, kiểm tra giá trị `error` trong URL. `session` yêu cầu bắt đầu lại từ nút đăng nhập trong cùng một tab. `configuration` yêu cầu kiểm tra OAuth client, secret và địa chỉ Worker. `provider` báo lỗi trong quá trình trao đổi với Google hoặc xác minh tài khoản. Nếu Google hiển thị lỗi ngay trên trang của Google, đối chiếu mã lỗi với OAuth client, URI callback và danh sách tài khoản thử nghiệm. [Tài liệu lỗi OAuth của Google](https://developers.google.com/identity/protocols/oauth2/web-server)
 
 ## Phát hành lên Cloudflare
 
 ### Bản đầy đủ
 
-1. Đóng gói backend cùng frontend của cùng một commit. Khởi động Spring Boot với profile `prod` và cấu hình PostgreSQL, OAuth, thư mục tệp. Kiểm tra API danh mục trực tiếp trên máy chủ nguồn trước khi cập nhật Worker.
-2. Khởi động Cloudflare Tunnel trỏ tới cổng Spring Boot. Nếu dùng Quick Tunnel, giữ tiến trình `cloudflared` chạy và lấy URL HTTPS đang hoạt động. Sao lưu PostgreSQL và `UPLOAD_DIR` trước khi nâng cấp dữ liệu. Giữ các migration Flyway đã áp dụng để kiểm tra lịch sử.
-3. Trong `frontend`, chạy `pnpm install --frozen-lockfile` và `pnpm build`. Đặt nội dung của `dist` vào thư mục staging `.wrangler/public-preview-assets` như khai báo trong [cấu hình Worker bản đầy đủ](../frontend/wrangler.full-preview.jsonc). Triển khai bằng `pnpm exec wrangler deploy --config wrangler.full-preview.jsonc --var "PREVIEW_ORIGIN:<URL-HTTPS-của-origin>"` với tài khoản Cloudflare đã có quyền. Dùng build mặc định của Vite cho bản đầy đủ.
-4. Kiểm tra [trang đăng nhập](https://gochoctap-he-thong.field-halibut.workers.dev/login), [API danh mục](https://gochoctap-he-thong.field-halibut.workers.dev/api/courses?size=50), học khách và đăng nhập Google. Với bản mã nguồn sau khi bỏ chia lớp, xác nhận bảng điều khiển giảng viên hiển thị tiến độ theo khóa, duyệt ghi danh và dữ liệu báo cáo.
+Trong `frontend`, cài thư viện, build frontend, đóng gói học liệu mẫu và chạy migration trước khi phát hành. Cấu hình D1 dùng cùng tên Worker với địa chỉ công khai hiện tại. Trong lần thiết lập đầu, đặt nhóm Worker secrets gồm hai khóa Google OAuth và ba giá trị VAPID. Các lần phát hành tiếp theo có thể dùng lại secrets đã lưu.
 
-Quick Tunnel cấp địa chỉ tạm và có thể đổi khi khởi động lại. Nếu trang vẫn mở nhưng API trả 503 hoặc 530, kiểm tra lần lượt Spring Boot, PostgreSQL và địa chỉ origin. Nếu URL tunnel đã thay đổi, cập nhật `PREVIEW_ORIGIN` rồi kiểm tra lại API và điểm vào Google. Bản đầy đủ làm mới tiến độ định kỳ qua API vì Quick Tunnel không hỗ trợ SSE. [Tài liệu Quick Tunnels của Cloudflare](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
+```powershell
+pnpm install --frozen-lockfile
+pnpm exec tsc -b
+pnpm exec vite build --mode d1-live --outDir .wrangler/d1-live-assets
+New-Item -ItemType Directory -Force .wrangler/d1-live-assets/materials | Out-Null
+Copy-Item ../backend/src/main/resources/sample-materials/bang-chi-tieu-mau.csv .wrangler/d1-live-assets/materials/
+pnpm exec wrangler d1 migrations apply DB --config wrangler.d1-live.jsonc --remote
+pnpm exec wrangler deploy --config wrangler.d1-live.jsonc
+```
+
+Sau khi triển khai, kiểm tra [tình trạng D1](https://gochoctap-he-thong.field-halibut.workers.dev/api/health), danh mục, truy cập khách, đăng nhập bằng Google, một phiên học trên hai thiết bị và quyền giảng viên, quản trị viên. Tiến độ được làm mới khoảng 5 giây khi tab đang hiển thị.
+
+### Chuyển dữ liệu từ PostgreSQL
+
+[Công cụ xuất dữ liệu](../backend/scripts/export-d1-application.py) đọc một bản chụp PostgreSQL nhất quán, giữ ID dạng chuỗi và kiểm tra ràng buộc SQLite. Công cụ nhận diện tệp CSV mẫu đi kèm. Nếu nguồn có tệp tải lên khác, công cụ báo lỗi để nội dung tệp được chuyển trước. Chỉ import bản chụp vào D1 đã áp dụng migration và chưa có dữ liệu. Bản SQL chứa dữ liệu thật, đặt ngoài Git trong thư mục `frontend/.wrangler`.
+
+```powershell
+# Chạy từ thư mục gốc
+python backend/scripts/export-d1-application.py --output frontend/.wrangler/d1-application-snapshot.sql psql -h 127.0.0.1 -p <port> -U <user> -d gochoctap
+# Chạy từ thư mục frontend với D1 mới
+pnpm exec wrangler d1 execute DB --config wrangler.d1-live.jsonc --remote --file .wrangler/d1-application-snapshot.sql
+```
+
+Các bản nâng cấp lưu thay đổi qua migration D1. Giữ bản chụp ban đầu để đối chiếu nếu cần và sao lưu D1 trước khi thay đổi dữ liệu lớn. Nếu cần quay lại phiên bản Worker trước, kiểm tra tương thích lược đồ và nguồn dữ liệu trước khi đổi tuyến. [Tài liệu nhập và xuất dữ liệu D1](https://developers.cloudflare.com/d1/best-practices/import-export-data/)
 
 ### Bản demo
 
@@ -32,7 +86,7 @@ Trong `frontend`, chạy `pnpm install --frozen-lockfile` và `pnpm deploy:cloud
 
 Bản demo tự đọc [danh sách mẫu](../frontend/sample-learners.json). Phiên đang dùng giữ nội dung đã sửa và các vai trò mẫu đã đổi. Báo cáo giảng viên bổ sung danh sách mới khi tải lại trang.
 
-Bản đầy đủ nạp dữ liệu mẫu riêng cho môi trường trình diễn. Sau khi Flyway đã tạo danh mục, sao lưu database và chạy lệnh ở gốc kho bằng Python 3 và PostgreSQL client. Điền tên máy, cổng, tài khoản và database tương ứng với môi trường đích.
+Dữ liệu mẫu trong PostgreSQL được chuyển sang D1 cùng bản chụp. Để nạp mẫu vào PostgreSQL cho môi trường phát triển, dùng công cụ bên dưới. Sau khi Flyway đã tạo danh mục, sao lưu database và chạy lệnh ở gốc kho bằng Python 3 và PostgreSQL client. Điền tên máy, cổng, tài khoản và database tương ứng với môi trường đích.
 
 ```powershell
 python backend/scripts/seed-sample-learners.py psql -h <host> -p <port> -U <user> -d <database>
@@ -56,6 +110,6 @@ Frontend kiểm tra bằng `pnpm lint`, `pnpm format:check` và `pnpm build`. Ba
 
 ## Tệp và thông báo
 
-Bản đầy đủ giới hạn ảnh bìa 5 MiB và tài liệu 50 MiB. FileService kiểm tra định dạng trước khi lưu. Giảng viên quản lý tệp của khóa mình sở hữu. Người dùng tải tài liệu theo quyền của khóa.
+Bản đầy đủ giới hạn ảnh bìa 5 MiB và tài liệu 50 MiB. Worker kiểm tra định dạng và lưu tệp theo từng khối trong D1. Giảng viên quản lý tệp của khóa mình sở hữu. Người dùng tải tài liệu theo quyền của khóa.
 
-Chuông trong ứng dụng dùng cơ sở dữ liệu. Để nhận Web Push trên bản đầy đủ, đặt `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` và `VAPID_SUBJECT` trong môi trường backend. Khởi động lại backend, đăng nhập qua HTTPS và bật thông báo cho trình duyệt đang dùng. Khi kiểm tra, đối chiếu riêng bản ghi trong chuông và thông báo của hệ điều hành. Giữ khóa bí mật và tệp `.env` ngoài GitHub.
+Chuông trong ứng dụng đọc thông báo từ D1. Để nhận Web Push trên bản đầy đủ, đặt `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` và `VAPID_SUBJECT` trong Worker secrets. Đăng nhập qua HTTPS và bật thông báo cho trình duyệt đang dùng. Cloudflare Cron gửi thông báo đã xếp hàng mỗi phút. Khi kiểm tra, đối chiếu riêng bản ghi trong chuông và thông báo của hệ điều hành. Giữ khóa bí mật và tệp `.env` ngoài GitHub.

@@ -17,3 +17,9 @@ springdoc:
 
 server:
   forward-headers-strategy: framework
+  servlet:
+    session:
+      tracking-modes: cookie
+      cookie:
+        secure: true
+        same-site: lax

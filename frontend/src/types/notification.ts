@@ -15,7 +15,7 @@ export interface NotificationDto {
   courseId: string;
   lessonId: string | null;
   announcementId: string | null;
-  kind: 'ANNOUNCEMENT' | 'LESSON' | 'APPROVED' | 'REJECTED';
+  kind: 'ANNOUNCEMENT' | 'LESSON' | 'DEADLINE' | 'APPROVED' | 'REJECTED';
   message: string;
   createdAt: string;
   readAt: string | null;

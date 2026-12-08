@@ -12,6 +12,7 @@ import { DesktopPushProvider } from './providers/DesktopPushProvider';
 import { ThemeProvider } from 'next-themes';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
+import { StudyEntry } from '@/components/StudyEntry';
 import { ROUTES } from '@/lib/routes';
 import { PERMISSION } from '@/lib/permissions';
 import { AboutPage } from '@/pages/about';
@@ -41,8 +42,13 @@ function App() {
                   <Route path={ROUTES.TERMS} element={<TermsPage />} />
                   <Route path={ROUTES.PRIVACY} element={<PrivacyPage />} />
                   <Route path={ROUTES.COURSE_DETAIL(':id')} element={<CourseDetailPage />} />
-                  <Route path={ROUTES.CLASSROOM(':id')} element={<ClassroomPage />} />
-                  <Route path={ROUTES.LESSON(':courseId', ':lessonId')} element={<LessonPage />} />
+                  <Route element={<StudyEntry />}>
+                    <Route path={ROUTES.CLASSROOM(':id')} element={<ClassroomPage />} />
+                    <Route
+                      path={ROUTES.LESSON(':courseId', ':lessonId')}
+                      element={<LessonPage />}
+                    />
+                  </Route>
                 </Route>
                 <Route element={<ProtectedRoute />}>
                   <Route element={<MainLayout />}>

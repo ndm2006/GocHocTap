@@ -20,7 +20,7 @@ public class CustomOAuth2UserService extends OidcUserService {
     OidcUser user = super.loadUser(request);
     String email = user.getEmail();
     if (email == null || email.isBlank() || !Boolean.TRUE.equals(user.getEmailVerified())) {
-      throw new OAuth2AuthenticationException("A verified Google email is required");
+      throw new OAuth2AuthenticationException("unverified_email");
     }
 
     String name = user.getFullName();

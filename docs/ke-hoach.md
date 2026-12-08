@@ -13,7 +13,7 @@ Giảng viên hướng dẫn ThS. Hoàng Quang Huy.
 
 ## Môi trường bàn giao
 
-- [Bản đầy đủ công khai](https://gochoctap-he-thong.field-halibut.workers.dev/login) dùng để thử khách, đăng nhập Google, dữ liệu đã lưu và đồng bộ tiến độ. Quyền giảng viên và quản trị viên do hệ thống cấp.
+- [Bản đầy đủ công khai](https://gochoctap-he-thong.field-halibut.workers.dev/courses) dùng Workers và D1. Khách xem danh mục và chi tiết khóa, rồi chọn chế độ khách hoặc đăng nhập khi bắt đầu học. Quyền giảng viên và quản trị viên do hệ thống cấp.
 - [Bản demo đổi vai](https://gochoctap-lms.field-halibut.workers.dev/login) dùng để thử luồng ghi danh và duyệt, giao diện quản lý, bài nộp và phân quyền với dữ liệu mẫu.
 - Xem [tình trạng triển khai trong README](../README.md#mở-hệ-thống-trên-cloudflare) trước khi nghiệm thu. Hai bản Cloudflare áp dụng mô hình mỗi khóa tương ứng một lớp. Khi nghiệm thu, chọn khóa giảng viên phụ trách để xem tiến độ và học viên của khóa.
 - [Hướng dẫn vận hành](van-hanh.md) dành cho người bảo trì cần cấu hình lại hệ thống hoặc chạy môi trường phát triển.
@@ -47,6 +47,9 @@ Mỗi khóa là một lớp do giảng viên tổ chức. Ghi danh, báo cáo h�
 | 8 | Bài viết hỗ trợ định dạng, công thức và khối mã. Bài video nhúng YouTube/Vimeo. API lọc HTML và giữ quyền truy cập khóa học. |
 | 9 | Chủ khóa tải, thay và gỡ ảnh bìa. Với khóa cần duyệt, học viên chưa được chấp nhận tải tài liệu nhận 403. Khách tải được tài liệu khóa mở. Giảng viên khác không gỡ được tệp. Tệp sai định dạng hoặc quá cỡ bị từ chối. |
 | 10 | Chủ khóa quản lý bảng tin. Học viên nhận thông báo của khóa theo quyền và hoạt động đã lưu, cùng kết quả ghi danh của mình. Mời bật trước khi xin quyền trình duyệt. Thông báo máy tính hiển thị nội dung xem trước im lặng và mở đúng khóa, bài hoặc thông báo khi bấm. Tắt trên từng thiết bị dừng push và giữ thông báo trong ứng dụng. |
+| 11 | Trang khóa đã xuất bản hiển thị cấp độ, thời lượng, kết quả và đề cương công khai trên một trang. Bài đọc có câu tự kiểm tra hiển thị giải thích sau khi chọn. |
+| 12 | Chủ khóa đặt hoặc gỡ hạn nộp. Học viên thấy hạn, trạng thái và thông báo theo quyền. Hàng chờ giảng viên mở đúng bài nộp của khóa được chọn. |
+| 13 | Báo cáo quản trị thay đổi theo khoảng ngày UTC+7 và tùy chọn loại hồ sơ mô phỏng. Đếm học viên hoạt động theo lượt hoàn thành, nộp quiz hoặc nộp thực hành. |
 
 ## Ghi nhận khi kiểm thử
 
@@ -55,7 +58,9 @@ Mỗi khóa là một lớp do giảng viên tổ chức. Ghi danh, báo cáo h�
 - Khi đối chiếu, đếm theo nhãn **Mô phỏng**. Lần nhập lại trên cơ sở dữ liệu kiểm thử thêm 0 hồ sơ. Biểu đồ hoạt động theo tuần thay đổi theo thời gian và hoạt động của người dùng.
 - Ghi lại môi trường, thời gian, vai trò, khóa dùng thử và kết quả. Dùng hồ sơ mẫu của demo khi thử đổi quyền hoặc đăng nội dung mẫu.
 - Để kiểm tra đồng bộ, mở cùng bài học bằng cùng một tài khoản trên hai trình duyệt hoặc hai thiết bị. Để kiểm tra đổi vai độc lập giữa hai tab, thử trên demo hoặc dùng các tài khoản đã được cấp quyền ở bản đầy đủ. Hai kịch bản kiểm tra hai hành vi riêng.
-- Để kiểm tra backend, dùng PostgreSQL thử nghiệm riêng. Flyway áp dụng migration và các kiểm thử Java kiểm tra quyền, nghiệp vụ và dữ liệu đã lưu.
+- Bộ thử `frontend/scripts/smoke-d1-live.mjs` đã kiểm tra API của Worker với D1 cục bộ, gồm hai phiên học, duyệt ghi danh, quiz, thực hành, tệp và báo cáo. Kiểm tra riêng bằng hai thiết bị thật và nhận Web Push ở cấp hệ điều hành vẫn thuộc nghiệm thu mở rộng.
+- Trên bản công khai, ngày 09/12/2026 đã kiểm tra tình trạng D1, danh mục và chuyển hướng OAuth khi đường hầm cũ đã dừng. Người dùng xác nhận đăng nhập Google thành công.
+- Với backend Spring Boot phục vụ phát triển, dùng PostgreSQL thử nghiệm riêng và bộ kiểm thử Java.
 
 ## Hướng phát triển
 

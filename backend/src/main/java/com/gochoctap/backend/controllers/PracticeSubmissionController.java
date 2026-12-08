@@ -29,6 +29,11 @@ public class PracticeSubmissionController {
       OffsetDateTime submittedAt,
       OffsetDateTime reviewedAt) {}
 
+  public record Deadline(OffsetDateTime dueAt) {}
+
+  public record Pending(
+      Long lessonId, String lessonTitle, Long userId, String name, OffsetDateTime submittedAt) {}
+
   public record Work(@NotBlank @Size(max = 6000) String text) {}
 
   public record Feedback(
@@ -40,15 +45,69 @@ public class PracticeSubmissionController {
   private final UserRepository users;
   private final EnrollmentService enrollment;
 
+  private final com.gochoctap.backend.services.NotificationService notifications;
+
   public PracticeSubmissionController(
       JdbcClient jdbc,
       LessonRepository lessons,
       UserRepository users,
-      EnrollmentService enrollment) {
+      EnrollmentService enrollment,
+      com.gochoctap.backend.services.NotificationService notifications) {
     this.jdbc = jdbc;
     this.lessons = lessons;
     this.users = users;
     this.enrollment = enrollment;
+    this.notifications = notifications;
+  }
+
+  @GetMapping("/deadline")
+  @Transactional(readOnly = true)
+  public Deadline deadline(@PathVariable Long id, @AuthenticationPrincipal OAuth2User principal) {
+    isOwnerOrLearner(id, AuthUtils.getCurrentUserId(principal, users));
+    return new Deadline(
+        jdbc.sql("SELECT practice_due_at FROM lessons WHERE id = :id")
+            .param("id", id)
+            .query(OffsetDateTime.class)
+            .optional()
+            .orElse(null));
+  }
+
+  @PutMapping("/deadline")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Transactional
+  public void updateDeadline(
+      @PathVariable Long id,
+      @RequestBody Deadline body,
+      @AuthenticationPrincipal OAuth2User principal) {
+    if (!isOwnerOrLearner(id, AuthUtils.getCurrentUserId(principal, users))) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    }
+    var changed =
+        jdbc.sql(
+                """
+        UPDATE lessons SET practice_due_at = CAST(:dueAt AS timestamptz)
+        WHERE id = :id AND accepts_practice_submission
+          AND practice_due_at IS DISTINCT FROM CAST(:dueAt AS timestamptz)
+        RETURNING title
+        """)
+            .param("id", id)
+            .param("dueAt", body.dueAt(), java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
+            .query(String.class)
+            .optional();
+    changed.ifPresent(
+        title -> {
+          var lesson = lessons.findById(id).orElseThrow();
+          String message =
+              body.dueAt() == null
+                  ? title + " · Đã bỏ hạn nộp"
+                  : title
+                      + " · Hạn nộp "
+                      + body.dueAt()
+                          .atZoneSameInstant(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
+                          .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"))
+                      + " (UTC+7)";
+          notifications.practiceDeadline(lesson.getModule().getCourse().getId(), id, message);
+        });
   }
 
   @GetMapping

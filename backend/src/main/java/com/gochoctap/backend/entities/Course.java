@@ -36,6 +36,32 @@ public class Course {
   @Column(name = "learning_objectives")
   private String learningObjectives;
 
+  @Column(name = "suggested_level")
+  private String suggestedLevel;
+
+  @Column(name = "estimated_minutes")
+  private Integer estimatedMinutes;
+
+  public String getSuggestedLevel() {
+    return suggestedLevel;
+  }
+
+  public void setSuggestedLevel(String level) {
+    this.suggestedLevel = level == null || level.isEmpty() ? null : level;
+  }
+
+  public Integer getEstimatedMinutes() {
+    return estimatedMinutes;
+  }
+
+  public void setEstimatedMinutes(Integer minutes) {
+    this.estimatedMinutes = minutes == null || minutes == 0 ? null : minutes;
+  }
+
+  public void setLearningObjectives(String objectives) {
+    this.learningObjectives = objectives;
+  }
+
   @Column(name = "thumbnail_file_id")
   private Long thumbnailFileId;
 

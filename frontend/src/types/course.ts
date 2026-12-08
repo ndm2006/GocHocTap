@@ -14,6 +14,8 @@ export interface CourseDto {
   sampleCatalogPosition?: number | null;
   shortTitle?: string | null;
   sourceUrl?: string | null;
+  suggestedLevel?: 'beginner' | 'intermediate' | 'advanced' | null;
+  estimatedMinutes?: number | null;
   learningObjectives?: string | null;
   isPublished: boolean;
   requiresApproval: boolean;
@@ -90,6 +92,8 @@ export interface CreateLessonRequest {
 
 /** Chi tiết bài học văn bản hoặc quiz cuối khóa */
 export interface LessonDetailDto extends LessonDto {
+  practiceDueAt?: string | null;
+  selfChecks?: LessonSelfCheck[] | null;
   acceptsPracticeSubmission?: boolean;
   blog?: { content: string; richText?: boolean } | null;
   video?: { provider: 'youtube' | 'vimeo'; providerValue: string } | null;
@@ -104,4 +108,11 @@ export interface CourseProgressDto {
   completedLessons: number;
   totalLessons: number;
   percent: number;
+}
+
+export interface LessonSelfCheck {
+  prompt: string;
+  options: string[];
+  correct: number;
+  explanation: string;
 }

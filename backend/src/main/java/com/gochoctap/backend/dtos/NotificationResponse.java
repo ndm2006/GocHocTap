@@ -15,6 +15,7 @@ public record NotificationResponse(
   public enum Kind {
     ANNOUNCEMENT("Thông báo khóa học"),
     LESSON("Có bài học mới"),
+    DEADLINE("Hạn nộp bài thực hành"),
     APPROVED("Yêu cầu ghi danh đã được duyệt"),
     REJECTED("Yêu cầu ghi danh đã được từ chối");
 

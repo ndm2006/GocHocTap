@@ -37,6 +37,12 @@ public class CourseReportController {
     return reports.report(ownedCourse(courseId, principal));
   }
 
+  @GetMapping("/pending-practice")
+  public java.util.List<PracticeSubmissionController.Pending> pendingPractice(
+      @PathVariable Long courseId, @AuthenticationPrincipal OAuth2User principal) {
+    return reports.pendingPractice(ownedCourse(courseId, principal));
+  }
+
   private Course ownedCourse(Long courseId, OAuth2User principal) {
     var userId = AuthUtils.getCurrentUserId(principal, users);
     return courses

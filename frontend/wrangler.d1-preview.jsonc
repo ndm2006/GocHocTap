@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "gochoctap-d1",
+  "main": "./worker/d1-preview.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./.wrangler/d1-preview-assets",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/oauth2/*", "/login/oauth2/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "goc-hoc-tap-cloud",
+      "database_id": "b2a24782-2374-420c-9576-36daa619e5c4",
+      "migrations_dir": "./worker/d1-migrations",
+    },
+  ],
+}

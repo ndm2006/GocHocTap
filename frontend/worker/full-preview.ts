@@ -2,6 +2,18 @@ interface PreviewEnvironment {
   PREVIEW_ORIGIN: string;
 }
 
+function originUnavailable(publicUrl: URL): Response {
+  const headers = { 'Cache-Control': 'no-store', 'Retry-After': '15' };
+  if (
+    publicUrl.pathname === '/oauth2/authorization/google' ||
+    publicUrl.pathname === '/login/oauth2/code/google'
+  ) {
+    const login = new URL('/login?error=unavailable', publicUrl);
+    return new Response(null, { status: 303, headers: { ...headers, Location: login.href } });
+  }
+  return Response.json({ code: 'ORIGIN_UNAVAILABLE' }, { status: 503, headers });
+}
+
 export default {
   async fetch(request: Request, env: PreviewEnvironment): Promise<Response> {
     const publicUrl = new URL(request.url);
@@ -24,7 +36,14 @@ export default {
     upstream.headers.delete('X-Forwarded-Prefix');
 
     try {
-      const result = await fetch(upstream, { redirect: 'manual' });
+      const result = await fetch(upstream, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(15_000),
+      });
+      if ([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 530].includes(result.status)) {
+        await result.body?.cancel();
+        return originUnavailable(publicUrl);
+      }
       const location = result.headers.get('Location');
       if (!location) return result;
       const redirect = new URL(location, target);
@@ -37,10 +56,7 @@ export default {
       response.headers.set('Location', publicRedirect.href);
       return response;
     } catch {
-      return new Response('Bản thử Góc Học Tập hiện chưa kết nối được máy chủ.', {
-        status: 503,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
-      });
+      return originUnavailable(publicUrl);
     }
   },
 } satisfies ExportedHandler<PreviewEnvironment>;

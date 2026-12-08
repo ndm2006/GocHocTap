@@ -276,6 +276,12 @@ export function createDemoApi({ hosted = false } = {}) {
       shortTitle: item.shortTitle,
       sampleCatalogPosition: item.position,
       learningObjectives: item.objectives.join('\n'),
+      ...(['Quản lý chi tiêu bằng bảng tính', 'Làm quen với HTML và trang web'].includes(
+        item.title,
+      ) && {
+        suggestedLevel: 'beginner' as const,
+        estimatedMinutes: item.title === 'Quản lý chi tiêu bằng bảng tính' ? 90 : 120,
+      }),
       author: teacher,
       ...stamp(),
     });
@@ -290,6 +296,27 @@ export function createDemoApi({ hosted = false } = {}) {
           title,
           type: 'blog',
           acceptsPracticeSubmission,
+          ...(title === 'Tạo bảng chi tiêu một tuần' && {
+            selfChecks: [
+              {
+                prompt: 'Khi nhập số tiền vào bảng tính, nên nhập như thế nào?',
+                options: [
+                  '360000 dưới dạng số',
+                  '360.000 đồng dưới dạng chữ',
+                  'Gộp số tiền và tên khoản chi trong một ô',
+                ],
+                correct: 0,
+                explanation:
+                  'Nhập dưới dạng số để SUM và SUMIF tính được. Dùng định dạng tiền tệ để hiển thị đơn vị.',
+              },
+              {
+                prompt: 'Ăn uống 360.000 đồng trên tổng chi 1.200.000 đồng chiếm bao nhiêu?',
+                options: ['25%', '30%', '36%'],
+                correct: 1,
+                explanation: 'Chia 360.000 cho 1.200.000 rồi đổi sang phần trăm. Kết quả là 30%.',
+              },
+            ],
+          }),
           order,
           moduleId,
           blog: { content },
@@ -653,6 +680,73 @@ export function createDemoApi({ hosted = false } = {}) {
         }
         return reply(null);
       }
+      if (id === 'activity' && method === 'GET') {
+        const from = url.searchParams.get('from') ?? '';
+        const to = url.searchParams.get('to') ?? '';
+        const pattern = /^\d{4}-\d{2}-\d{2}$/;
+        const start = Date.parse(from);
+        const end = Date.parse(to);
+        check(
+          pattern.test(from) && pattern.test(to) && end >= start && end - start <= 365 * 86400000,
+          400,
+        );
+        const includeExamples = url.searchParams.get('excludeSimulated') !== 'true';
+        const events = [
+          ...(includeExamples
+            ? exampleActivity.flatMap(({ userIndex, courseId, lessonIds, correct, daysAgo }) => {
+                const at = sampleActivityDate(courseId, daysAgo);
+                if (!at) return [];
+                return [...lessonIds, ...(correct === null ? [] : [courseId + '-quiz'])].map(
+                  () => ({ learner: sampleStudents[userIndex].id, courseId, at }),
+                );
+              })
+            : []),
+          ...[...completed].flatMap(([lessonId, at]) => {
+            const chapter = modules.find((module) =>
+              module.lessons.some(({ id }) => id === lessonId),
+            );
+            return chapter ? [{ learner: student.id, courseId: chapter.courseId, at }] : [];
+          }),
+          ...[...practice].flatMap(([lessonId, row]) => {
+            const chapter = modules.find((module) =>
+              module.lessons.some(({ id }) => id === lessonId),
+            );
+            return chapter
+              ? [{ learner: row.userId, courseId: chapter.courseId, at: row.submittedAt }]
+              : [];
+          }),
+          ...[...sessions].flatMap(([testId, { result }]) => {
+            const chapter = modules.find((module) =>
+              module.lessons.some(({ id }) => id === testId),
+            );
+            return chapter && result
+              ? [{ learner: student.id, courseId: chapter.courseId, at: result.submittedAt }]
+              : [];
+          }),
+        ];
+        const days = new Map<string, Set<string>>();
+        for (let at = start; at <= end; at += 86400000) {
+          days.set(new Date(at).toISOString().slice(0, 10), new Set());
+        }
+        const learners = new Set<string>();
+        const activeCourses = new Set<string>();
+        let actions = 0;
+        for (const event of events) {
+          const day = new Date(Date.parse(event.at) + 7 * 3600000).toISOString().slice(0, 10);
+          const active = days.get(day);
+          if (!active) continue;
+          active.add(event.learner);
+          learners.add(event.learner);
+          activeCourses.add(event.courseId);
+          actions++;
+        }
+        return reply({
+          learners: learners.size,
+          courses: activeCourses.size,
+          actions,
+          daily: [...days].map(([day, members]) => ({ day, count: members.size })),
+        });
+      }
       if (id === 'overview' && method === 'GET') {
         const events = [
           ...exampleActivity.flatMap(({ userIndex, courseId, daysAgo }) => {
@@ -844,6 +938,28 @@ export function createDemoApi({ hosted = false } = {}) {
         return reply(course, 201);
       }
       const course = getCourse(id);
+      if (action === 'pending-practice' && method === 'GET') {
+        requireTeacher();
+        check(course.author.id === user?.id, 403);
+        return reply(
+          getCourseLessons(id)
+            .flatMap((lesson) => {
+              const row = practice.get(lesson.id);
+              return lesson.acceptsPracticeSubmission && row && !row.reviewedAt
+                ? [
+                    {
+                      lessonId: lesson.id,
+                      lessonTitle: lesson.title,
+                      userId: row.userId,
+                      name: row.name,
+                      submittedAt: row.submittedAt,
+                    },
+                  ]
+                : [];
+            })
+            .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)),
+        );
+      }
       if (action === 'report' && method === 'GET') {
         requireTeacher();
         check(course.author.id === user?.id, 403);
@@ -875,12 +991,22 @@ export function createDemoApi({ hosted = false } = {}) {
       }
       if (!action && method === 'PATCH') {
         requireTeacher();
-        const { title, description, isPublished, requiresApproval } =
-          await readBody<Partial<CourseDto>>(request);
+        const {
+          title,
+          description,
+          isPublished,
+          requiresApproval,
+          suggestedLevel,
+          estimatedMinutes,
+          learningObjectives,
+        } = await readBody<Partial<CourseDto>>(request);
         course.title = title ?? course.title;
         course.description = description ?? course.description;
         course.isPublished = isPublished ?? course.isPublished;
         course.requiresApproval = requiresApproval ?? course.requiresApproval;
+        if (suggestedLevel !== undefined) course.suggestedLevel = suggestedLevel || null;
+        if (estimatedMinutes !== undefined) course.estimatedMinutes = estimatedMinutes || null;
+        if (learningObjectives !== undefined) course.learningObjectives = learningObjectives;
         course.updatedAt = new Date().toISOString();
         return reply(course);
       }
@@ -1091,6 +1217,32 @@ export function createDemoApi({ hosted = false } = {}) {
         requireCourseAccess(getCourse(module.courseId));
         check(lesson.acceptsPracticeSubmission, 404);
         check(role === 'student' || isTeacher, 403);
+        if (key === 'deadline' && method === 'GET')
+          return reply({ dueAt: lesson.practiceDueAt ?? null });
+        if (key === 'deadline' && method === 'PUT') {
+          requireTeacher();
+          const course = getCourse(module.courseId);
+          check(course.author.id === user?.id, 403);
+          const { dueAt } = await readBody<{ dueAt: string | null }>(request);
+          check(
+            dueAt === null || (typeof dueAt === 'string' && Number.isFinite(Date.parse(dueAt))),
+            400,
+          );
+          const deadline = dueAt ? new Date(dueAt).toISOString() : null;
+          if (deadline !== (lesson.practiceDueAt ?? null)) {
+            lesson.practiceDueAt = deadline;
+            const date = deadline
+              ? new Date(deadline).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+              : null;
+            notify(
+              course,
+              'DEADLINE',
+              lesson.title + (date ? ' · Hạn nộp ' + date + ' (UTC+7)' : ' · Đã bỏ hạn nộp'),
+              id,
+            );
+          }
+          return reply(null);
+        }
         const existing = practice.get(id);
         if (method === 'GET' && !key) {
           return reply(existing ? [{ ...existing, name: student.displayName }] : []);
@@ -1134,11 +1286,13 @@ export function createDemoApi({ hosted = false } = {}) {
       }
       requireTeacher();
       if (!action && method === 'PUT') {
-        const { title, acceptsPracticeSubmission } = await readBody<{
+        const { title, acceptsPracticeSubmission, selfChecks } = await readBody<{
           title: string;
           acceptsPracticeSubmission?: boolean;
+          selfChecks?: LessonDetailDto['selfChecks'];
         }>(request);
         lesson.title = title;
+        if (lesson.type !== 'test' && Array.isArray(selfChecks)) lesson.selfChecks = selfChecks;
         if (lesson.type !== 'test' && typeof acceptsPracticeSubmission === 'boolean') {
           lesson.acceptsPracticeSubmission = acceptsPracticeSubmission;
         }
@@ -1365,6 +1519,15 @@ export function createDemoApi({ hosted = false } = {}) {
   return {
     snapshot: () => state,
     restore(saved: typeof state) {
+      const defaultMetadata = new Map(
+        courses.filter((course) => course.suggestedLevel).map((course) => [course.id, course]),
+      );
+      const defaultChecks = new Map(
+        modules
+          .flatMap(({ lessons }) => lessons)
+          .filter((lesson) => lesson.selfChecks?.length)
+          .map((lesson) => [lesson.id, lesson.selfChecks]),
+      );
       for (const key of Object.keys(state) as (keyof typeof state)[]) {
         if (key === 'sampleStudents') continue;
         const current: unknown = state[key];
@@ -1384,6 +1547,20 @@ export function createDemoApi({ hosted = false } = {}) {
       const savedRoles = new Map(saved.sampleStudents?.map(({ id, roles }) => [id, roles]));
       for (const profile of sampleStudents) {
         profile.roles = savedRoles.get(profile.id) ?? profile.roles;
+      }
+      for (const course of courses) {
+        const defaults = defaultMetadata.get(course.id);
+        if (defaults && !Object.hasOwn(course, 'suggestedLevel'))
+          course.suggestedLevel = defaults.suggestedLevel;
+        if (defaults && !Object.hasOwn(course, 'estimatedMinutes'))
+          course.estimatedMinutes = defaults.estimatedMinutes;
+      }
+      for (const { lessons } of modules) {
+        for (const lesson of lessons) {
+          if (!Object.hasOwn(lesson, 'selfChecks') && defaultChecks.has(lesson.id)) {
+            lesson.selfChecks = defaultChecks.get(lesson.id);
+          }
+        }
       }
       for (const course of courses) if (course.author.id === teacher.id) course.author = teacher;
       for (const { course: sample, module } of workshops) {

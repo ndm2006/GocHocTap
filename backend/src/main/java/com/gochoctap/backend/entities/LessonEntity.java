@@ -29,6 +29,18 @@ public class LessonEntity {
   @Column(name = "accepts_practice_submission", nullable = false)
   private boolean acceptsPracticeSubmission;
 
+  @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+  @Column(name = "self_checks", columnDefinition = "jsonb")
+  private java.util.List<LessonSelfCheck> selfChecks;
+
+  public java.util.List<LessonSelfCheck> getSelfChecks() {
+    return selfChecks;
+  }
+
+  public void setSelfChecks(java.util.List<LessonSelfCheck> checks) {
+    this.selfChecks = checks;
+  }
+
   public boolean acceptsPracticeSubmission() {
     return acceptsPracticeSubmission;
   }

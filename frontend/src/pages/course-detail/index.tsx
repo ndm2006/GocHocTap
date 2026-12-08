@@ -9,13 +9,12 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { ROUTES } from '@/lib/routes';
-import { isDemo } from '@/lib/demo';
+import { isD1Preview, isDemo } from '@/lib/demo';
 import type { AccessStatus, AccessStatusResponse, CourseDto } from '@/types';
 import { CourseCover } from '@/components/CourseCover';
 import { LessonResourceList } from '@/pages/lessons/_components/LessonResourceList';
 import { AnnouncementsFeed } from './_components/AnnouncementsFeed';
-import { ModuleSidebar } from './_components/ModuleSidebar';
-import { CourseWorkspace } from '@/pages/classroom/CourseWorkspace';
+import { PublicOutline, CourseContents } from './_components/PublicOutline';
 
 export function CourseDetailPage() {
   const { id } = useParams();
@@ -77,7 +76,7 @@ export function CourseDetailPage() {
         <ErrorState message="Không thể tải khóa học." onRetry={() => fetchData()} />
       </PageShell>
     );
-  if (!course || !id)
+  if (!course || !id || course.id !== id)
     return (
       <PageShell>
         <Skeleton className="h-44 w-full" />
@@ -88,109 +87,155 @@ export function CourseDetailPage() {
   const isOpen = course.isPublished && course.requiresApproval === false;
   const canLearn = isOpen || accessStatus === 'enrolled';
   const canSeeOutline = canLearn || isAuthor;
-  const content = (
-    <>
-      <Link to={ROUTES.COURSES} className="mb-4 inline-block text-sm underline">
-        Danh mục khóa học
+  const level = { beginner: 'Sơ cấp', intermediate: 'Trung cấp', advanced: 'Nâng cao' };
+  const duration = course.estimatedMinutes;
+  const time = duration
+    ? [
+        Math.floor(duration / 60) && Math.floor(duration / 60) + ' giờ',
+        duration % 60 && (duration % 60) + ' phút',
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : 'Chưa công bố';
+  const [intro, results, syllabus] = ['gioi-thieu', 'ket-qua', 'noi-dung'];
+  return (
+    <PageShell>
+      <Link to={ROUTES.COURSES} className="mb-4 inline-block text-sm text-primary underline">
+        ← Danh mục khóa học
       </Link>
-      <SectionHeader title={course.title} description={course.description} />
-      <div className="mb-4 max-w-sm overflow-hidden rounded-xl border">
-        <CourseCover course={course} />
+      <div className="grid items-center gap-5 rounded-2xl bg-muted/60 p-5 lg:grid-cols-[1.4fr_1fr] lg:p-7">
+        <div>
+          <p className="mb-2 text-sm font-semibold text-primary">
+            {course.isPublished
+              ? isOpen
+                ? 'Khóa học công khai'
+                : 'Cần duyệt ghi danh'
+              : 'Bản nháp'}
+          </p>
+          <SectionHeader title={course.title} />
+          <div className="flex flex-wrap items-center gap-2">
+            {canLearn && (
+              <Button asChild>
+                <Link to={ROUTES.CLASSROOM(id)}>Bắt đầu học</Link>
+              </Button>
+            )}
+            {isAuthor && (
+              <Button variant={canLearn ? 'outline' : 'default'} asChild>
+                <Link to={ROUTES.INSTRUCTOR_COURSE_EDITOR(id)}>Quản lý khóa học</Link>
+              </Button>
+            )}
+            {!user && !isOpen && course.isPublished && auth !== null && (
+              <Button asChild>
+                {isD1Preview ? (
+                  <a
+                    href={
+                      'https://gochoctap-he-thong.field-halibut.workers.dev' +
+                      ROUTES.COURSE_DETAIL(id)
+                    }
+                  >
+                    Mở bản đầy đủ để ghi danh
+                  </a>
+                ) : (
+                  <Link
+                    to={
+                      ROUTES.LOGIN +
+                      '?' +
+                      new URLSearchParams({ redirect: ROUTES.COURSE_DETAIL(id) })
+                    }
+                  >
+                    Đăng nhập để ghi danh
+                  </Link>
+                )}
+              </Button>
+            )}
+            {course.isPublished &&
+              user?.roles.includes('student') &&
+              !canLearn &&
+              !isAuthor &&
+              accessStatus !== 'requested' && (
+                <Button disabled={actionLoading} onClick={handleEnrollAction}>
+                  {accessStatus === 'rejected' ? 'Gửi lại yêu cầu' : 'Gửi yêu cầu ghi danh'}
+                </Button>
+              )}
+          </div>
+          {!isOpen && accessStatus === 'requested' && (
+            <p className="mt-2" role="status">
+              Đang chờ giảng viên duyệt.
+            </p>
+          )}
+          {!isOpen && accessStatus === 'rejected' && (
+            <p className="mt-2" role="status">
+              Yêu cầu ghi danh đã bị từ chối.
+            </p>
+          )}
+          {!isDemo && auth?.isAuthenticated === false && isOpen && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Bạn có thể chọn học với tư cách khách. Tiến độ khách lưu 7 ngày trên trình duyệt này.
+            </p>
+          )}
+        </div>
+        <div className="overflow-hidden rounded-xl border">
+          <CourseCover course={course} />
+        </div>
       </div>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Giảng viên {course.author.displayName}
-        {course.isPublished && (isOpen ? ' · Học công khai' : ' · Cần giảng viên duyệt')}
-      </p>
-      {(course.sourceUrl || course.learningObjectives) && (
-        <section className="mb-6 max-w-3xl space-y-3 rounded-lg border bg-card p-4 sm:p-6">
-          <h2 className="text-lg font-semibold">Mục tiêu học tập</h2>
-          <ul className="list-disc space-y-1 pl-5">
+      <CourseContents
+        key={id}
+        sections={canSeeOutline ? [intro, results, syllabus] : [intro, results]}
+      />
+      <section id={intro} className="scroll-mt-32 space-y-4 border-b py-5">
+        <h2 className="text-xl font-semibold">Giới thiệu</h2>
+        <dl className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-3">
+          <div>
+            <dt className="text-sm text-muted-foreground">Giảng viên</dt>
+            <dd className="font-semibold">{course.author.displayName}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">Trình độ đề xuất</dt>
+            <dd className="font-semibold">
+              {course.suggestedLevel ? level[course.suggestedLevel] : 'Chưa công bố'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">Thời lượng ước tính</dt>
+            <dd className="font-semibold">{time}</dd>
+          </div>
+        </dl>
+        <p className="max-w-4xl whitespace-pre-wrap">{course.description}</p>
+        {course.sourceUrl && (
+          <a
+            className="text-sm font-medium text-primary underline underline-offset-4"
+            href={course.sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Xem tài liệu gốc
+          </a>
+        )}
+      </section>
+      <section id={results} className="scroll-mt-32 space-y-3 border-b py-5">
+        <h2 className="text-xl font-semibold">Kết quả</h2>
+        {course.learningObjectives?.trim() ? (
+          <ul className="list-disc space-y-2 pl-5">
             {course.learningObjectives
-              ?.split('\n')
+              .split('\n')
+              .map((goal) => goal.trim())
               .filter(Boolean)
-              .map((goal) => (
-                <li key={goal}>{goal}</li>
+              .map((goal, i) => (
+                <li key={i}>{goal}</li>
               ))}
           </ul>
-          {course.sourceUrl && (
-            <>
-              {course.chapterNumber && (
-                <p className="text-sm text-muted-foreground">
-                  Bài giảng diễn giải dựa trên Kỹ thuật Phần mềm Ứng dụng (LivingBook, fossbk-spec,
-                  © 2026).
-                </p>
-              )}
-              <a
-                className="text-sm font-medium text-primary underline underline-offset-4"
-                href={course.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Đọc chương gốc và xem sơ đồ, mã nguồn, tài liệu tham khảo
-              </a>
-            </>
-          )}
+        ) : (
+          <p className="text-muted-foreground">Giảng viên chưa công bố kết quả học tập.</p>
+        )}
+      </section>
+      {canSeeOutline && (
+        <section id={syllabus} className="scroll-mt-32 space-y-4 py-5">
+          <h2 className="text-xl font-semibold">Khóa học</h2>
+          <PublicOutline key={id} courseId={id} />
+          <LessonResourceList key={id} resourceUrl={`/api/courses/${id}/resources`} />
+          {user && <AnnouncementsFeed key={id} courseId={id} isAuthor={isAuthor} />}
         </section>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        {isAuthor && (
-          <Button asChild>
-            <Link to={ROUTES.INSTRUCTOR_COURSE_EDITOR(id)}>Quản lý khóa học</Link>
-          </Button>
-        )}
-        {canLearn && (
-          <Button asChild>
-            <Link to={ROUTES.CLASSROOM(id)}>{isOpen ? 'Học ngay' : 'Vào học'}</Link>
-          </Button>
-        )}
-        {!user && !isOpen && course.isPublished && auth !== null && (
-          <Button asChild>
-            <Link
-              to={ROUTES.LOGIN + '?' + new URLSearchParams({ redirect: ROUTES.COURSE_DETAIL(id) })}
-            >
-              Đăng nhập để ghi danh
-            </Link>
-          </Button>
-        )}
-        {!isOpen && accessStatus === 'requested' && <p role="status">Đang chờ giảng viên duyệt.</p>}
-        {!isOpen && accessStatus === 'rejected' && (
-          <p role="status" className="mb-3">
-            Yêu cầu ghi danh đã bị từ chối.
-          </p>
-        )}
-        {course.isPublished &&
-          user?.roles.includes('student') &&
-          !canLearn &&
-          accessStatus !== 'requested' && (
-            <Button disabled={actionLoading} onClick={handleEnrollAction}>
-              {accessStatus === 'rejected' ? 'Gửi lại yêu cầu' : 'Gửi yêu cầu ghi danh'}
-            </Button>
-          )}
-      </div>
-      {!isDemo && auth?.isAuthenticated === false && isOpen && (
-        <p className="mt-3 text-sm text-muted-foreground">
-          Học với tư cách khách, tiến độ lưu 7 ngày trên trình duyệt này. Đăng nhập để lưu lâu dài
-          và đồng bộ thiết bị.
-        </p>
-      )}
-      {canSeeOutline && (
-        <>
-          <div className="mt-6">
-            <LessonResourceList key={id} resourceUrl={`/api/courses/${id}/resources`} />
-          </div>
-          {user && <AnnouncementsFeed key={id} courseId={id} isAuthor={isAuthor} />}
-        </>
-      )}
-    </>
-  );
-  return canSeeOutline ? (
-    <CourseWorkspace
-      key={id}
-      outline={<ModuleSidebar courseId={id} showProgress={user?.roles.includes('student')} />}
-    >
-      {content}
-    </CourseWorkspace>
-  ) : (
-    <PageShell>{content}</PageShell>
+    </PageShell>
   );
 }

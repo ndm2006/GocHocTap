@@ -15,6 +15,7 @@ import {
 import { DesktopPushToggle } from './DesktopPushToggle';
 
 const labels: Record<NotificationDto['kind'], string> = {
+  DEADLINE: 'Hạn nộp bài thực hành',
   ANNOUNCEMENT: 'Thông báo khóa học',
   LESSON: 'Có bài học mới',
   APPROVED: 'Yêu cầu ghi danh đã được duyệt',

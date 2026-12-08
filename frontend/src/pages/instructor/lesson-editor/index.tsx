@@ -3,6 +3,8 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { ROUTES } from '@/lib/routes';
 import type { LessonDetailDto } from '@/types';
+import type { LessonSelfCheck } from '@/types/course';
+import { SelfCheckEditor } from './_components/SelfCheckEditor';
 import { PageShell } from '@/components/PageShell';
 import { ErrorState } from '@/components/ErrorState';
 import { Button } from '@/components/ui/button';
@@ -22,6 +24,7 @@ export function LessonEditorPage() {
 
   const [lesson, setLesson] = useState<LessonDetailDto | null>(null);
   const [title, setTitle] = useState('');
+  const [checks, setChecks] = useState<LessonSelfCheck[]>([]);
   const [acceptsPractice, setAcceptsPractice] = useState(false);
 
   const [loading, setLoading] = useState(true);
@@ -39,6 +42,7 @@ export function LessonEditorPage() {
       const res = await api.get<LessonDetailDto>(`/api/lessons/${lessonId}`);
       setLesson(res.data);
       setTitle(res.data.title);
+      setChecks(res.data.selfChecks ?? []);
       setAcceptsPractice(Boolean(res.data.acceptsPracticeSubmission));
       blogDataRef.current = {
         content: res.data.blog?.content ?? '',
@@ -61,6 +65,15 @@ export function LessonEditorPage() {
 
   const handleSave = async () => {
     if (!lesson || !title.trim()) return;
+    if (
+      checks.some(
+        ({ prompt, options, explanation }) =>
+          !prompt.trim() || !explanation.trim() || options.some((option) => !option.trim()),
+      )
+    ) {
+      toast.error('Điền đủ câu hỏi, ba lựa chọn và giải thích tự kiểm tra.');
+      return;
+    }
     const video = lesson.type === 'video' ? extractEmbed(videoDataRef.current) : null;
     if (lesson.type === 'video' && !video) {
       toast.error('Hãy nhập liên kết HTTPS hợp lệ của YouTube hoặc Vimeo.');
@@ -72,6 +85,7 @@ export function LessonEditorPage() {
       await api.put(`/api/lessons/${lesson.id}`, {
         title: title.trim(),
         acceptsPracticeSubmission: acceptsPractice,
+        selfChecks: checks,
       });
 
       // 2. Lưu nội dung chi tiết theo loại bài học
@@ -188,6 +202,7 @@ export function LessonEditorPage() {
             </Button>
           )}
         </div>
+        {lesson.type !== 'test' && <SelfCheckEditor checks={checks} onChange={setChecks} />}
         {lesson.acceptsPracticeSubmission && (
           <PracticeSubmissions lessonId={lesson.id} instructor />
         )}

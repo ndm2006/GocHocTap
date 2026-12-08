@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { ArrowLeft, ArrowRight, ChevronRight, CloudDownload } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ROUTES } from '@/lib/routes';
-import { isDemo } from '@/lib/demo';
+import { isD1Live, isD1Preview, isDemo } from '@/lib/demo';
 import { PERMISSION, usePermission } from '@/lib/permissions';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageShell } from '@/components/PageShell';
@@ -21,6 +21,7 @@ import { CourseOutline } from '@/pages/classroom/CourseOutline';
 import { CourseWorkspace } from '@/pages/classroom/CourseWorkspace';
 import { QuizRunner } from '@/pages/test-take';
 import { QuizScore } from '@/pages/test-result';
+import { SelfCheck } from './_components/LessonSelfChecks';
 import { PracticeSubmissions } from './_components/PracticeSubmissions';
 import {
   guestQuizResult,
@@ -96,13 +97,15 @@ export function LessonPage() {
       });
     };
     const interval = window.setInterval(refresh, 5000);
-    const updates = new EventSource(tabSessionUrl('/api/courses/' + courseId + '/progress-events'));
-    updates.addEventListener('progress', refresh);
+    const updates = isD1Live
+      ? undefined
+      : new EventSource(tabSessionUrl('/api/courses/' + courseId + '/progress-events'));
+    updates?.addEventListener('progress', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       pending?.abort();
       window.clearInterval(interval);
-      updates.close();
+      updates?.close();
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [userId, courseId, fetchLesson]);
@@ -223,12 +226,15 @@ export function LessonPage() {
             />
             <p>
               <strong>Bạn đang học với tư cách khách.</strong> Tiến độ lưu trên trình duyệt này
-              trong 7 ngày. Đăng nhập để lưu tiến độ dài hạn và học tiếp trên thiết bị khác.
+              trong 7 ngày.
+              {!isD1Preview && ' Đăng nhập để lưu tiến độ dài hạn và học tiếp trên thiết bị khác.'}
             </p>
           </div>
-          <Button asChild variant="outline" size="sm">
-            <Link to={loginUrl}>Đăng nhập</Link>
-          </Button>
+          {!isD1Preview && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={loginUrl}>Đăng nhập</Link>
+            </Button>
+          )}
         </aside>
       )}
       {!showQuiz && <SectionHeader title={lesson.title} />}
@@ -312,6 +318,13 @@ export function LessonPage() {
       <div className="mt-6">
         <LessonResourceList key={lesson.id} resourceUrl={`/api/lessons/${lesson.id}/resources`} />
       </div>
+      {!!lesson.selfChecks?.length && (
+        <div className="mt-6 space-y-3" aria-label="Câu tự kiểm tra">
+          {lesson.selfChecks.map((check, index) => (
+            <SelfCheck key={lesson.id + '-' + index} check={check} index={index} />
+          ))}
+        </div>
+      )}
       {lesson.acceptsPracticeSubmission && (isAuthor || canMarkCompleted) && (
         <div className="mt-6">
           <PracticeSubmissions key={lesson.id} lessonId={lesson.id} instructor={isAuthor} />

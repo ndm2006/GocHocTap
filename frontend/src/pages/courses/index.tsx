@@ -1,12 +1,11 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { ArrowRight, BookOpen, Plus, Search } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { ArrowDown, ArrowRight, BookOpen, Compass, Plus } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PageShell } from '@/components/PageShell';
 import { SkeletonCard } from '@/components/SkeletonCard';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { PERMISSION, usePermission } from '@/lib/permissions';
 import { ROUTES } from '@/lib/routes';
@@ -17,24 +16,21 @@ import { CreateCourseModal } from './_components/CreateCourseModal';
 
 export function CourseListPage() {
   const navigate = useNavigate();
+  const [filters, setFilters] = useSearchParams();
   const [courses, setCourses] = useState<PageResponse<CourseDto> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [approval, setApproval] = useState('');
-  const [page, setPage] = useState(0);
+  const search = (filters.get('q') ?? '').trim();
+  const approvalFilter = filters.get('access');
+  const approval = approvalFilter === 'true' || approvalFilter === 'false' ? approvalFilter : '';
+  const pageFilter = Number(filters.get('page'));
+  const page =
+    Number.isSafeInteger(pageFilter) && pageFilter > 0 && pageFilter <= 2_147_483_646
+      ? pageFilter
+      : 0;
   const [showCreate, setShowCreate] = useState(false);
 
   const requestRef = useRef(0);
-
-  // Debounce search query
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setDebouncedSearch(search);
-    }, 300);
-    return () => clearTimeout(t);
-  }, [search]);
 
   const fetchCourses = useCallback(async () => {
     setLoading(true);
@@ -42,7 +38,7 @@ export function CourseListPage() {
     const reqId = ++requestRef.current;
     try {
       const params = new URLSearchParams([
-        ['search', debouncedSearch],
+        ['search', search],
         ['page', String(page)],
         ['size', '12'],
         ['sort', 'sampleCatalogPosition,asc'],
@@ -63,179 +59,181 @@ export function CourseListPage() {
         setLoading(false);
       }
     }
-  }, [approval, debouncedSearch, page]);
+  }, [approval, search, page]);
 
-  // Avoid fetching with stale search while debounce is still pending
   useEffect(() => {
-    if (search !== debouncedSearch) return;
     const t = setTimeout(() => {
       fetchCourses();
     }, 0);
     return () => clearTimeout(t);
-  }, [fetchCourses, search, debouncedSearch]);
+  }, [fetchCourses]);
 
   const canCreateCourse = usePermission(PERMISSION.MANAGE_OWN_COURSES);
   const canViewEnrollment = usePermission(PERMISSION.ENROLL_COURSE);
+  const showIntro = !search && !approval && page === 0;
+
+  const changePage = (next: number) => {
+    const params = new URLSearchParams(filters);
+    if (next > 0) params.set('page', String(next));
+    else params.delete('page');
+    setFilters(params);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
-    <PageShell>
-      <div
-        id="danh-sach-khoa-hoc"
-        className="mb-4 flex scroll-mt-24 flex-wrap items-center justify-between gap-3"
-      >
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Khám phá khóa học</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Tìm theo tên khóa học hoặc giảng viên, rồi chọn khóa phù hợp với bạn.
-          </p>
-        </div>
-        {canCreateCourse && (
-          <Button id="btn-create-course" onClick={() => setShowCreate(true)}>
-            <Plus size={16} className="mr-1" /> Tạo khóa học
-          </Button>
-        )}
-      </div>
-
-      <div className="mb-4 grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        <label className="grid gap-1.5 text-sm font-medium" htmlFor="input-course-search">
-          Tìm khóa học hoặc giảng viên
-          <span className="relative">
-            <Search
-              size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              id="input-course-search"
-              type="search"
-              placeholder="Nhập tên khóa học hoặc tên giảng viên"
-              className="h-10 pl-9"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(0);
-              }}
-            />
-          </span>
-        </label>
-        <label className="grid gap-1.5 text-sm font-medium">
-          Quyền vào học
-          <select
-            value={approval}
-            onChange={(event) => {
-              setApproval(event.target.value);
-              setPage(0);
-            }}
-            className="h-10 rounded-lg border bg-background px-3 text-sm font-normal sm:min-w-47"
-          >
-            <option value="">Tất cả khóa học</option>
-            <option value="false">Học công khai</option>
-            <option value="true">Cần giảng viên duyệt</option>
-          </select>
-        </label>
-      </div>
-      {!search && !approval && page === 0 && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-linear-to-r from-[#122a47] to-[#17615d] px-5 py-4 text-white">
-          <div>
-            <p className="font-semibold">Khóa học công khai</p>
-            <p className="text-sm text-teal-50">
-              Mở bài học ngay. Bạn có thể lưu tiến độ khi bắt đầu học.
-            </p>
-          </div>
-          {canViewEnrollment && (
-            <Button asChild className="bg-teal-100 text-teal-950 hover:bg-teal-200">
-              <Link to={ROUTES.DASHBOARD}>
-                Khóa của tôi <ArrowRight size={16} />
-              </Link>
+    <>
+      <div className="border-b border-study-line bg-study-surface">
+        <div className="container mx-auto flex flex-wrap items-center justify-between gap-4 px-4 py-6 md:px-8 md:py-8">
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Khám phá khóa học</h1>
+          {canCreateCourse && (
+            <Button id="btn-create-course" onClick={() => setShowCreate(true)}>
+              <Plus size={16} /> Tạo khóa học
             </Button>
           )}
         </div>
-      )}
-      <p role="status" className="mb-4 text-sm text-muted-foreground">
-        {loading || search !== debouncedSearch
-          ? 'Đang tìm khóa học…'
-          : !error && courses
-            ? `${courses.totalElements} khóa học`
-            : ''}
-      </p>
+      </div>
+      <PageShell className="py-6 md:py-8">
+        {showIntro && (
+          <section className="relative isolate mb-8 flex min-h-36 flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl bg-linear-to-br from-[#182f62] via-[#274781] to-[#375eb2] p-5 text-white md:px-8 md:py-7">
+            <Compass
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-12 right-1/4 -z-10 size-56 -rotate-12 text-white/10"
+              strokeWidth={0.5}
+            />
+            <div className="max-w-xl">
+              <h2 className="text-xl font-semibold tracking-tight md:text-2xl">
+                Bắt đầu từ một khóa học công khai
+              </h2>
+              <p className="mt-2 text-sm text-[#e5edff]">
+                Xem nội dung khóa học và học theo tiến độ của bạn.
+              </p>
+            </div>
+            {canViewEnrollment ? (
+              <Button asChild className="bg-[#e9f0ff] text-[#1b3978] hover:bg-white">
+                <Link to={ROUTES.DASHBOARD}>
+                  Khóa của tôi <ArrowRight size={16} />
+                </Link>
+              </Button>
+            ) : (
+              <Button asChild className="bg-[#e9f0ff] text-[#1b3978] hover:bg-white">
+                <a href="#danh-sach-khoa-hoc">
+                  Xem danh mục <ArrowDown size={16} />
+                </a>
+              </Button>
+            )}
+          </section>
+        )}
+        <section aria-labelledby="danh-sach-khoa-hoc">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-study-line pb-4">
+            <div className="min-w-0">
+              <h2
+                id="danh-sach-khoa-hoc"
+                className="scroll-mt-24 text-xl font-semibold tracking-tight [overflow-wrap:anywhere]"
+              >
+                {search ? `Kết quả cho “${search}”` : 'Danh mục khóa học'}
+              </h2>
+              <p role="status" className="mt-1 text-sm text-muted-foreground">
+                {loading
+                  ? 'Đang tìm khóa học…'
+                  : !error && courses
+                    ? `${courses.totalElements} khóa học`
+                    : ''}
+              </p>
+            </div>
+            <label className="grid gap-1.5 text-sm font-medium">
+              Quyền vào học
+              <select
+                value={approval}
+                onChange={(event) => {
+                  const params = new URLSearchParams(filters);
+                  if (event.target.value) params.set('access', event.target.value);
+                  else params.delete('access');
+                  params.delete('page');
+                  setFilters(params);
+                }}
+                className="h-10 rounded-lg border bg-background px-3 text-sm font-normal sm:min-w-47"
+              >
+                <option value="">Tất cả khóa học</option>
+                <option value="false">Học công khai</option>
+                <option value="true">Cần giảng viên duyệt</option>
+              </select>
+            </label>
+          </div>
 
-      {/* Grid */}
-      {error ? (
-        <ErrorState message={error} onRetry={fetchCourses} />
-      ) : loading ? (
-        <div
-          className={
-            isDemo
-              ? 'grid gap-5 sm:grid-cols-2 lg:grid-cols-3'
-              : 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-          }
-        >
-          {Array.from({ length: isDemo ? 2 : 8 }).map((_, i) => (
-            <SkeletonCard key={i} />
-          ))}
-        </div>
-      ) : !courses?.content || courses.content.length === 0 ? (
-        <EmptyState
-          icon={BookOpen}
-          title={
-            debouncedSearch || approval ? 'Không tìm thấy khóa học' : 'Chưa có khóa học đã xuất bản'
-          }
-          description={
-            debouncedSearch || approval ? 'Thử tên khác hoặc thay đổi quyền vào học.' : undefined
-          }
+          {/* Grid */}
+          {error ? (
+            <ErrorState message={error} onRetry={fetchCourses} />
+          ) : loading ? (
+            <div
+              className={
+                isDemo
+                  ? 'grid gap-5 sm:grid-cols-2 lg:grid-cols-3'
+                  : 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+              }
+            >
+              {Array.from({ length: isDemo ? 2 : 8 }).map((_, i) => (
+                <SkeletonCard key={i} />
+              ))}
+            </div>
+          ) : !courses?.content || courses.content.length === 0 ? (
+            <EmptyState
+              icon={BookOpen}
+              title={
+                search || approval ? 'Không tìm thấy khóa học' : 'Chưa có khóa học đã xuất bản'
+              }
+              description={
+                search || approval ? 'Thử tên khác hoặc thay đổi quyền vào học.' : undefined
+              }
+            />
+          ) : (
+            <div
+              className={
+                isDemo
+                  ? 'grid gap-5 sm:grid-cols-2 lg:grid-cols-3'
+                  : 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+              }
+            >
+              {courses.content.map((c) => (
+                <CourseCard key={c.id} course={c} />
+              ))}
+            </div>
+          )}
+
+          {/* Pagination */}
+          {courses && courses.totalPages > 1 && (
+            <div className="mt-8 flex justify-center gap-2">
+              <Button
+                variant="outline"
+                aria-label="Trang trước"
+                disabled={page === 0}
+                onClick={() => changePage(page - 1)}
+              >
+                ←
+              </Button>
+              <span className="flex items-center px-4 text-sm text-muted-foreground">
+                Trang {page + 1} / {courses.totalPages}
+              </span>
+              <Button
+                variant="outline"
+                aria-label="Trang sau"
+                disabled={page >= courses.totalPages - 1}
+                onClick={() => changePage(page + 1)}
+              >
+                →
+              </Button>
+            </div>
+          )}
+        </section>
+
+        <CreateCourseModal
+          open={showCreate}
+          onClose={() => setShowCreate(false)}
+          onCreated={(course) => {
+            setShowCreate(false);
+            navigate(ROUTES.INSTRUCTOR_COURSE_EDITOR(course.id));
+          }}
         />
-      ) : (
-        <div
-          className={
-            isDemo
-              ? 'grid gap-5 sm:grid-cols-2 lg:grid-cols-3'
-              : 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-          }
-        >
-          {courses.content.map((c) => (
-            <CourseCard key={c.id} course={c} />
-          ))}
-        </div>
-      )}
-
-      {/* Pagination */}
-      {courses && courses.totalPages > 1 && (
-        <div className="mt-8 flex justify-center gap-2">
-          <Button
-            variant="outline"
-            aria-label="Trang trước"
-            disabled={page === 0}
-            onClick={() => {
-              setPage((p) => p - 1);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          >
-            ←
-          </Button>
-          <span className="flex items-center px-4 text-sm text-muted-foreground">
-            Trang {page + 1} / {courses.totalPages}
-          </span>
-          <Button
-            variant="outline"
-            aria-label="Trang sau"
-            disabled={page >= courses.totalPages - 1}
-            onClick={() => {
-              setPage((p) => p + 1);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          >
-            →
-          </Button>
-        </div>
-      )}
-
-      <CreateCourseModal
-        open={showCreate}
-        onClose={() => setShowCreate(false)}
-        onCreated={(course) => {
-          setShowCreate(false);
-          navigate(ROUTES.INSTRUCTOR_COURSE_EDITOR(course.id));
-        }}
-      />
-    </PageShell>
+      </PageShell>
+    </>
   );
 }

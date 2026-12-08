@@ -49,6 +49,10 @@ public class NotificationService {
     dispatch(List.of(notifications.addEnrollmentDecision(courseId, userId, kind)));
   }
 
+  public void practiceDeadline(Long courseId, Long lessonId, String message) {
+    notifications.addForCourse(courseId, lessonId, null, Kind.DEADLINE, message);
+  }
+
   private void dispatch(List<Long> ids) {
     if (!ids.isEmpty()) events.publishEvent(new NotificationsCreated(ids));
   }

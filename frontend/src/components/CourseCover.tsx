@@ -37,26 +37,44 @@ const styles = [
 
 export function CourseCover({
   course: { id, chapterNumber, sampleCatalogPosition, shortTitle, thumbnailUrl },
+  compact = false,
 }: {
   course: Pick<
     CourseDto,
     'id' | 'chapterNumber' | 'sampleCatalogPosition' | 'shortTitle' | 'thumbnailUrl'
   >;
+  compact?: boolean;
 }) {
   const [failedUrl, setFailedUrl] = useState<string>();
   if (thumbnailUrl && thumbnailUrl !== failedUrl) {
     return (
       <img
         src={tabSessionUrl(thumbnailUrl)}
-        alt="Ảnh bìa khóa học"
+        alt=""
         onError={() => setFailedUrl(thumbnailUrl)}
-        className="aspect-video w-full object-cover"
+        className={
+          compact ? 'aspect-square w-full object-cover' : 'aspect-video w-full object-cover'
+        }
       />
     );
   }
   const sampleNumber =
     sampleCatalogPosition ??
     (isDemo && /^demo-course-\d+$/.test(id) ? Number(id.split('-').at(-1)) : 0);
+  if (compact) {
+    const styleIndex = (sampleNumber || chapterNumber || 1) - 1;
+    const [background, color, TopicIcon] = styles[styleIndex % styles.length] ?? styles[0];
+    const Icon = sampleNumber === 1 ? TableProperties : sampleNumber === 2 ? Wallet : TopicIcon;
+    return (
+      <div
+        aria-hidden="true"
+        className="grid aspect-square place-items-center"
+        style={{ background, color }}
+      >
+        <Icon className="size-1/2" strokeWidth={1.4} />
+      </div>
+    );
+  }
   if (sampleNumber) {
     const first = sampleNumber === 1;
     const second = sampleNumber === 2;

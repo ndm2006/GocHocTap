@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { Activity, BookOpen, ShieldCheck, Users } from 'lucide-react';
+import { BookOpen, ShieldCheck, Users } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ROUTES } from '@/lib/routes';
 import { PageShell } from '@/components/PageShell';
@@ -9,6 +9,7 @@ import { DashboardBars } from '@/components/dashboard/DashboardBars';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CourseDto } from '@/types';
 import { UserRoleTable } from './_components/UserRoleTable';
+import { ActivityReport } from './_components/ActivityReport';
 import { isDemo } from '@/lib/demo';
 
 type AdminCourse = Pick<CourseDto, 'id' | 'title' | 'isPublished' | 'requiresApproval' | 'author'>;
@@ -190,20 +191,12 @@ function AdminPanel({ section }: { section: string }) {
 
   const published = data.courses.filter(({ isPublished }) => isPublished);
   const publicCount = published.filter(({ requiresApproval }) => !requiresApproval).length;
-  const activeWeek = data.weeks.find(({ offset }) => offset === 0)?.count ?? 0;
-  const maxCount = Math.max(1, ...data.weeks.map(({ count }) => count));
   return (
     <div className="space-y-5">
       <DashboardMetrics
         items={[
           { label: 'Tài khoản', value: data.users, icon: Users, color: 'blue' },
           { label: 'Khóa đã xuất bản', value: published.length, icon: BookOpen, color: 'purple' },
-          {
-            label: 'Học viên hoạt động · 7 ngày',
-            value: activeWeek,
-            icon: Activity,
-            color: 'teal',
-          },
         ]}
       />
       <div className="flex flex-wrap gap-3 text-sm">
@@ -221,34 +214,7 @@ function AdminPanel({ section }: { section: string }) {
         </Link>
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(16rem,2fr)]">
-        <section className="rounded-xl border bg-card p-5">
-          <h2 className="text-lg font-semibold">Hoạt động trong 4 tuần</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Số học viên khác nhau có hoàn thành bài hoặc nộp quiz trong mỗi khoảng 7 ngày.
-          </p>
-          <ul
-            className="mt-5 grid grid-cols-4 gap-2 sm:gap-5"
-            aria-label="Số học viên hoạt động theo tuần"
-          >
-            {data.weeks.map(({ offset, count }) => (
-              <li key={offset} className="grid content-end gap-2 text-center">
-                <div
-                  aria-hidden="true"
-                  className="flex h-36 items-end rounded-t-lg border-b bg-muted/70 p-1 pb-0 sm:p-2 sm:pb-0"
-                >
-                  <div
-                    className={`w-full rounded-t ${offset === 0 ? 'bg-teal-600 dark:bg-teal-400' : 'bg-sky-500/65'}`}
-                    style={{ height: (100 * count) / maxCount + '%' }}
-                  />
-                </div>
-                <span className="text-lg font-semibold tabular-nums">{count}</span>
-                <span className="text-xs text-muted-foreground">
-                  {offset === 0 ? '7 ngày gần đây' : offset + ' tuần trước'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <ActivityReport />
         <section className="rounded-xl border bg-card p-5">
           <h2 className="text-lg font-semibold">Trạng thái danh mục</h2>
           <p className="mb-3 mt-1 text-sm text-muted-foreground">

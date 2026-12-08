@@ -12,4 +12,5 @@ public record LessonDetailResponse(
     LessonVideoResponse video,
     LessonTestResponse test,
     Boolean completed,
-    boolean acceptsPracticeSubmission) {}
+    boolean acceptsPracticeSubmission,
+    java.util.List<com.gochoctap.backend.entities.LessonSelfCheck> selfChecks) {}

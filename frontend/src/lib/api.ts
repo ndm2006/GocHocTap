@@ -2,7 +2,7 @@ import axios from 'axios';
 import { toast } from 'sonner';
 import { ROUTES } from './routes';
 import { currentTabId, tabHeader } from './tab-session';
-import { isDemo } from './demo';
+import { isD1Live, isDemo } from './demo';
 
 /**
  * Axios instance dùng chung cho toàn app.
@@ -27,6 +27,7 @@ api.interceptors.request.use(async (config) => {
   // Spring reissues the shared CSRF cookie after OAuth login or logout.
   if (
     !isDemo &&
+    !isD1Live &&
     /^(post|put|patch|delete)$/i.test(config.method ?? '') &&
     !/(?:^|;\s*)XSRF-TOKEN=/.test(document.cookie)
   ) {
@@ -67,6 +68,11 @@ api.interceptors.response.use(
         break;
       case 422:
         // Validation error — để component tự xử lý field errors
+        break;
+      case 503:
+        toast.error('Máy chủ Góc Học Tập tạm thời mất kết nối. Vui lòng thử lại sau ít phút.', {
+          id: 'origin-unavailable',
+        });
         break;
       default:
         if (status >= 500) {
